@@ -217,7 +217,7 @@ export class BoardView {
   }
 
   async do_finale({ picks }) {
-    this.onBanner?.('Fúria Elemental!'); play('win'); await this.wait(0.5);
+    this.onBanner?.('Fúria Elemental!'); play('prism'); await this.wait(0.5);
     picks.forEach(({ i, id, special, t }) => this.at(t, () => {
       const s = this.sprites.get(id), [x, y] = this.board.xy(i); if (!s) return; s.special = special;
       this.fx.bolt(this.r.W / 2, this.oy - 90, this.px(x), this.py(y), this.cs, COLORS[s.type]); this.fx.created(s.type, this.px(x), this.py(y), this.cs * 0.8); play('star', Math.floor(t * 11) % 4);

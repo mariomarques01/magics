@@ -171,8 +171,11 @@ async function turn(it) {
   return ok;
 }
 async function win() {
-  const me = board; finishing = true; banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); await view.wait(1.1);
-  if (board === me) await runPhases(board.finale());
+  // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
+  const me = board; finishing = true;
+  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4)));
+  const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); return view.wait(1.3); });
+  await Promise.all([runPhases(board.finale()), announced]);
   finishing = false; if (board !== me) return;
   const st = LEVELS[level].stars, got = Math.max(1, st.filter((s) => board.score >= s).length), first = !save.stars[level];
   save.stars[level] = Math.max(save.stars[level] || 0, got); save.best[level] = Math.max(save.best[level] || 0, board.score);
