@@ -1,0 +1,63 @@
+name: Publicar jogo
+
+# Cada push (commit ou merge) testa, compila e publica no branch gh-pages:
+#   main            -> raiz do site
+#   outros branches -> /preview/<branch>/  (e também a raiz enquanto não existir main)
+on:
+  push:
+    branches-ignore: [gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# publicações em fila para não disputarem o gh-pages
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Publicar no gh-pages
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          site="$RUNNER_TEMP/site"
+          if git fetch --depth=1 origin gh-pages 2>/dev/null; then
+            git worktree add "$site" FETCH_HEAD --detach
+          else
+            git worktree add --orphan -b gh-pages-novo "$site"
+          fi
+
+          raiz=false
+          if [ "$BRANCH" = main ] || ! git ls-remote --exit-code --heads origin main >/dev/null; then raiz=true; fi
+          if [ "$raiz" = true ]; then
+            find "$site" -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
+            cp -r dist/. "$site/"
+          fi
+          if [ "$BRANCH" != main ]; then
+            destino="$site/preview/${BRANCH//\//-}"
+            rm -rf "$destino"; mkdir -p "$destino"; cp -r dist/. "$destino/"
+          fi
+          touch "$site/.nojekyll"
+
+          cd "$site"
+          git add -A
+          if git diff --cached --quiet; then echo "Nada mudou"; exit 0; fi
+          git commit -qm "Publica $BRANCH @ ${GITHUB_SHA::7}"
+          git push origin HEAD:refs/heads/gh-pages
+          base="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          { [ "$raiz" = true ] && echo "Jogo: $base/"; [ "$BRANCH" != main ] && echo "Prévia: $base/preview/${BRANCH//\//-}/"; true; } >> "$GITHUB_STEP_SUMMARY"

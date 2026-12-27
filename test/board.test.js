@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Board, mulberry, FIRE, WATER, EARTH, AIR, PRISM, RELIC } from '../src/core/board.js';
+import { LEVELS } from '../src/core/levels.js';
+import { autoplay } from '../src/core/bot.js';
+
+const CH = { F: FIRE, W: WATER, E: EARTH, A: AIR };
+// monta um tabuleiro com peças exatas; '#' = vazio
+function board(rows, seed = 1) {
+  const b = new Board({ map: rows.map((r) => r.replace(/[FWEA]/g, '.')), moves: 20, goals: [['score', 1e9]] }, mulberry(seed));
+  rows.join('').split('').forEach((ch, i) => { if (ch in CH) b.cells[i].piece = b.make(CH[ch]); });
+  return b;
+}
+const at = (b, x, y) => b.cells[b.idx(x, y)];
+
+test('combinação de 4 cria especial de linha, 5 cria prisma, L cria bomba', () => {
+  let b = board(['FFWF', 'WEFE', 'EAWA', 'AWEW']);
+  let it = b.play(b.idx(2, 0), b.idx(2, 1));
+  it.next();
+  let ev = it.next().value;
+  assert.equal(ev.created[0].piece.special, 'v');
+
+  b = board(['FFWFF', 'WEFEA', 'EAWAE', 'AWEWA', 'WEAEW']);
+  it = b.play(b.idx(2, 0), b.idx(2, 1)); it.next(); ev = it.next().value;
+  assert.equal(ev.created[0].piece.type, PRISM);
+
+  b = board(['WFEA', 'AFWE', 'FEFF', 'EFAW']);
+  it = b.play(b.idx(1, 2), b.idx(1, 3)); it.next(); ev = it.next().value;
+  assert.equal(ev.created[0].piece.special, 'b');
+});
+
+test('troca sem combinação não gasta jogada e não altera o tabuleiro', () => {
+  const b = board(['FWEA', 'EAFW', 'FWEA', 'EAFW']);
+  const before = b.cells.map((c) => c.piece.id).join();
+  const phases = [...b.play(0, 1)];
+  assert.deepEqual(phases.map((p) => p.ok), [false]);
+  assert.equal(b.moves, 20);
+  assert.equal(b.cells.map((c) => c.piece.id).join(), before);
+});
+
+test('fraquezas: fogo tira 2 camadas de gelo, água tira 1', () => {
+  for (const [ch, left] of [['F', 1], ['W', 2]]) {
+    const b = board(['EAEA', 'AEAE', 'EAEA', '...3'].map((r) => r));
+    for (let x = 0; x < 3; x++) at(b, x, 3).piece = b.make(CH[ch]);
+    b.blast({ groups: b.findMatches().filter((g) => g.type === CH[ch]) });
+    assert.equal(at(b, 3, 3).hp, left);
+  }
+});
+
+test('névoa protege a peça uma vez e relíquia não é destruída', () => {
+  const b = board(['EAEA', 'AEAE', 'EAEA', 'AEAE']);
+  at(b, 0, 0).fog = true; at(b, 1, 0).piece = b.make(RELIC);
+  b.blast({ seeds: [[0, 0, FIRE, 'a'], [1, 0, FIRE, 'a']] });
+  assert.equal(at(b, 0, 0).fog, false);
+  assert.ok(at(b, 0, 0).piece);
+  assert.equal(at(b, 1, 0).piece.type, RELIC);
+});
+
+test('prisma + prisma limpa o tabuleiro', () => {
+  const b = board(['EAEA', 'AEAE', 'EAEA', 'AEAE']);
+  at(b, 0, 0).piece = b.make(PRISM); at(b, 1, 0).piece = b.make(PRISM);
+  const it = b.play(0, 1); it.next();
+  assert.equal(it.next().value.clears.length, 16);
+});
+
+test('todas as fases: tabuleiro válido, sem buracos após cada turno, vencíveis', () => {
+  LEVELS.forEach((lv, n) => {
+    assert.ok(lv.map.every((r) => r.length === lv.map[0].length), `mapa ${n + 1}`);
+    const b = new Board(lv, mulberry(n + 1));
+    assert.equal(b.findMatches().length, 0);
+    for (let k = 0; k < 15 && b.moves && !b.won(); k++) {
+      const mv = b.possibleMoves();
+      assert.ok(mv.length, `fase ${n + 1} sem jogadas`);
+      [...b.play(...mv[Math.floor(b.rng() * mv.length)])];
+      assert.equal(b.findMatches().length, 0);
+    }
+    [...b.finale()];
+    let wins = 0;
+    for (let s = 0; s < 12; s++) wins += autoplay(lv, s, 0.8).won;
+    assert.ok(wins >= 2, `fase ${n + 1}: ${wins}/12 vitórias`);
+  });
+});
