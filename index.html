@@ -7,12 +7,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d1c">
 <meta name="description" content="Combine fogo, água, terra e ar em um puzzle cheio de efeitos.">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Magics">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icone-192.png">
+<link rel="apple-touch-icon" href="./icone-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1c2 7 11 9 11 18a11 11 0 0 1-22 0c0-5 3-7 5-11 1 3 2 4 3 4 1-3 2-6 3-11z' fill='%23ff6a1f'/%3E%3Cpath d='M16 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z' fill='%23ffe28a'/%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-BcGcY65V.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BmROB1aa.css">
+  <script type="module" crossorigin src="./assets/index-C7sntBTJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CqfU53QU.css">
 </head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -20,7 +23,7 @@
   <section id="title" class="screen">
     <button class="round corner" data-act="settings" aria-label="Opções"><svg><use href="#i-gear"/></svg></button>
     <h1><span>Magics</span><small>Reino dos Elementos</small></h1>
-    <div class="start"><button id="btn-play" class="btn big">Jogar!</button><p id="title-info"></p></div>
+    <div class="start"><button id="btn-play" class="btn big">Jogar!</button><p id="title-info"></p><button id="btn-install" class="btn alt" hidden>Instalar jogo</button></div>
   </section>
 
   <section id="map" class="screen" hidden>
