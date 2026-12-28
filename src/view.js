@@ -23,7 +23,7 @@ export class BoardView {
 
   attach(board, tint) {
     this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = -1; this.drag = null; this.hint = null; this.clock = 0;
-    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
+    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, source: c.source, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
       const s = this.sprite(c.piece, i); s.scale = 0;
@@ -181,7 +181,7 @@ export class BoardView {
       this.at(d.t, () => {
         const c = this.cells[d.i];
         if (d.kind === 'fog') c.fog = false; else { c.hp = d.hp; if (!d.hp) c.blocker = null; }
-        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone') fx.shatter(this.r.uv[d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp); play({ ice: 'crackIce', stone: 'crackStone', lava: 'sizzle', fog: 'puff' }[d.kind]);
+        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone') fx.shatter(this.r.uv[d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp); if (c.source) fx.pop({ plant: 2, puddle: 1, ember: 0 }[c.source], X(d.i), Y(d.i) - cs * 0.2, cs, 0.5); play({ ice: 'crackIce', stone: 'crackStone', lava: 'sizzle', fog: 'puff', spring: 'puff', seal: 'crackStone' }[d.kind]); if (d.kind === 'seal' && !d.hp) play('rune');
         if (d.weak && !d.hp) fx.ring(X(d.i), Y(d.i), COLORS[d.el], cs * 0.5, cs * 2.2, 0.4);
       });
     }
@@ -285,13 +285,13 @@ export class BoardView {
   // ---------- desenho ----------
   draw(S) {
     if (!this.board) return;
-    const { uv } = this.r, cs = this.cs, T = this.r.time, B = this.board, ap = clamp(this.tray);
+    const need = this.r.need, all = this.r.uv, U = (n) => { need.add(n); return all[n]; }, cs = this.cs, T = this.r.time, B = this.board, ap = clamp(this.tray);
     this.cells.forEach((c, i) => {
       if (!c.ground) return;
-      const [x, y] = B.xy(i), d = cs * 1.12 * Math.max(0, c.soil), a = ap * clamp(c.soil), v = a * (c.ground === 'plant' ? 0.8 : 0.66); S.add(this.px(x), this.py(y), d, d, uv[c.ground], v, v, v, a); // mais escuro que as peças
+      const [x, y] = B.xy(i), d = cs * 1.12 * Math.max(0, c.soil), a = ap * clamp(c.soil), v = a * (c.ground === 'plant' ? 0.8 : 0.66); S.add(this.px(x), this.py(y), d, d, U(c.ground), v, v, v, a); // mais escuro que as peças
       if (c.ground === 'ember' && Math.random() < 0.012 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.8, y: this.py(y), vy: -cs, k: 14, swirl: 2, c: [1, 0.7, 0.3], c1: [1, 0.15, 0], s0: cs * 0.09, life: 1, glow: true });
     });
-    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * (c.ground ? 0.84 : 1.05), cs * (c.ground ? 0.84 : 1.05), uv['rune' + c.rune], ap, ap, ap, ap); } });
+    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * (c.ground ? 0.84 : 1.05), cs * (c.ground ? 0.84 : 1.05), U('rune' + c.rune), ap, ap, ap, ap); } });
     if (this.selected >= 0) { const [x, y] = B.xy(this.selected), k = 1.5 + 0.08 * Math.sin(T * 8); this.fx.emit({ x: this.px(x), y: this.py(y), k: 9, c: [1, 0.95, 0.6], s0: cs * k, s1: cs * k, life: 0.03, glow: true, a: 0.8 }); }
     let drag = null; if (this.drag) { const { i, j, k } = this.drag, [ax, ay] = B.xy(i), [bx, by] = B.xy(j); drag = { a: B.cells[i].piece?.id, b: B.cells[j].piece?.id, dx: bx - ax, dy: by - ay, k }; }
     const list = [...this.sprites.values()].sort((a, b) => a.z - b.z);
@@ -305,14 +305,14 @@ export class BoardView {
       if ((s.special || s.type === PRISM) && Math.random() < 0.14 * this.fx.density) this.fx.aurora(s.type, this.px(x), this.py(y), cs, s.special);
       if (s.type === 0 && this.fx.forms[0] === 1 && Math.random() < 0.008 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.6, y: this.py(y) - cs * 0.2, vy: -cs * 0.9, vx: (Math.random() - 0.5) * cs * 0.4, swirl: (Math.random() - 0.5) * 3, drag: 0.4, k: 14, c: [1, 0.75, 0.3], c1: [1, 0.2, 0], s0: cs * 0.08, life: 0.9, glow: true }); // brasas do sol
       const gl = (T * 9 - (x + y)) % 46, shine = gl > 0 && gl < 2 ? 0.2 * Math.sin((gl / 2) * Math.PI) : 0; // reflexo que percorre o tabuleiro
-      const sx = this.px(x + (s.ox || 0)), sy = this.py(y + (s.oy || 0)), L = this.fx.lit(sx, sy); S.add(sx, sy, d * s.sx, d * s.sy, uv[n], s.a * L[0], s.a * L[1], s.a * L[2], s.a, rot + (s.or || 0), Math.min(1, s.flash + shine));
+      const sx = this.px(x + (s.ox || 0)), sy = this.py(y + (s.oy || 0)), L = this.fx.lit(sx, sy); S.add(sx, sy, d * s.sx, d * s.sy, U(n), s.a * L[0], s.a * L[1], s.a * L[2], s.a, rot + (s.or || 0), Math.min(1, s.flash + shine));
       if (s.flash && !this.tasks.length) s.flash = 0;
     }
     this.cells.forEach((c, i) => {
       if (!c.blocker && !c.fog) return;
       const [x, y] = B.xy(i), j = c.hit * 0.08 * Math.sin(T * 60), k = c.grow * (1 + c.hit * 0.1) * ap;
       const d = cs * (c.blocker ? 1.26 : 1.36) * k;
-      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, uv[c.blocker ? c.blocker + c.hp : 'fog'], ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
+      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.source ? 'spring_' + c.source : c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
     });
     this.fx.drawFrags(S);
   }

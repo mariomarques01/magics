@@ -2,20 +2,23 @@
 //  .  peça comum        #  vazio             o  relíquia
 //  1-3 gelo (camadas)   a-c pedra (camadas)  l  lava (se espalha)
 //  p  planta   w  poça   e  brasa      (chão do tabuleiro vivo)
+//  P  nascente de plantas  W  de água  E  de brasa   s/S  selo (1/2; só reações quebram)
 //  f  peça na névoa     r/R runa (1/2 camadas)   F  névoa sobre runa
 import { FIRE, WATER, EARTH, AIR } from './board.js';
 
+import { L, V } from './levelkit.js';
+import { MORE } from './levels2.js';
+
+// doze capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas
+const W = (name, w, mood) => ({ name, w, mood, el: [EARTH, WATER, AIR, FIRE][w] });
 export const WORLDS = [
-  { name: 'Bosque de Gaia', el: EARTH },
-  { name: 'Abismo Azul', el: WATER },
-  { name: 'Picos do Vento', el: AIR },
-  { name: 'Coração do Vulcão', el: FIRE },
+  W('Bosque de Gaia', 0, 0), W('Abismo Azul', 1, 0), W('Picos do Vento', 2, 0), W('Coração do Vulcão', 3, 0),
+  W('Bosque Dourado', 0, 1), W('Abismo de Coral', 1, 1), W('Picos do Crepúsculo', 2, 1), W('Vulcão Desperto', 3, 1),
+  W('Bosque das Estrelas', 0, 2), W('Abismo Profundo', 1, 2), W('Picos da Aurora', 2, 2), W('Forja do Mundo', 3, 2),
 ];
 export const PER_WORLD = 8;
-
-const L = (moves, goals, stars, map, tip) => ({ moves, goals, stars, map: map.trim().split(/\s+/), tip });
-// fases do tabuleiro vivo: o chão reage; `learn` apresenta uma reação na abertura
-const V = (learn, lv) => ({ ...lv, living: true, learn });
+export const chapterOf = (n) => Math.min(WORLDS.length - 1, Math.floor(n / PER_WORLD)); // o último capítulo é maior
+export const chapterEnd = (c) => (c === WORLDS.length - 1 ? LEVELS.length : (c + 1) * PER_WORLD);
 
 export const LEVELS = [
   V('plant', L(15, [['earth', 18]], [4500, 11000, 13500], `
@@ -305,10 +308,9 @@ export const LEVELS = [
     b..rr..b
     ........
     ........
-    l..ll..l`, 'O desafio final: domine os quatro elementos!'),
+    l..ll..l`, 'Fim do primeiro ciclo: use tudo o que aprendeu!'),
 ];
 
+LEVELS.push(...MORE);
 // o chão vivo vale no jogo inteiro
 for (const lv of LEVELS) lv.living = true;
-
-export const worldOf = (n) => WORLDS[Math.floor(n / PER_WORLD)];

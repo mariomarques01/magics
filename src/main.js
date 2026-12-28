@@ -7,10 +7,13 @@ import { Renderer } from './gfx/renderer.js';
 import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
 import { Board, ELEMENTS, PRISM } from './core/board.js';
-import { LEVELS, WORLDS, PER_WORLD } from './core/levels.js';
+import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterEnd } from './core/levels.js';
+import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
+import { toCode, fromCode } from './core/merge.js';
+import * as cloud from './cloud.js';
 import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
-import { save, persist, unlocked } from './save.js';
+import { save, persist, persistLocal, unlocked, absorb } from './save.js';
 import { unlockAudio, applyVolumes, setMusicWorld, setScene, setSoundForms, play } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -22,10 +25,11 @@ try { r = new Renderer($('#gl')); } catch (e) {
   ui.innerHTML = '<div id="veil"><div id="dialog"><h2>Ops!</h2><p>Este jogo precisa de WebGL2. Atualize o navegador ou ative a aceleração gráfica.</p></div></div>';
   throw e;
 }
+r.quality = Math.min(1, Math.max(0.5, Math.min(save.quality + 0.09, navigator.deviceMemory <= 3 ? 0.8 : 1)));
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
-for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember' })) icons[k] = r.icon(t);
+for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember', seal: 'seal1', springP: 'spring_plant', springW: 'spring_puddle', springE: 'spring_ember' })) icons[k] = r.icon(t);
 Object.assign(icons, { burn: r.icon('plant', '0_0'), shock: r.icon('puddle', '3_0'), steam: r.icon('ember', '1_0') });
 // ícones das três formas de cada elemento
 const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
@@ -37,16 +41,18 @@ for (const [k, n, f] of [['hammer', 'hammer'], ['wind', '3_0'], ['tide', '1_0', 
 const medals = [0, 1, 2, 3, 4].map((k) => r.still('medal' + k, 200));
 let marks = null;
 const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'puddle'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
-const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', plant: 'Plantas', burn: 'Plantas queimadas', shock: 'Poças em descarga', steam: 'Brasas em vapor' };
+const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selos', plant: 'Plantas', burn: 'Plantas queimadas', shock: 'Poças em descarga', steam: 'Brasas em vapor' };
 // reações do tabuleiro vivo: [elemento, chão, nome]
-const REACT = { plant: ['earth', 'plant', 'A Terra deixa plantas'], burn: ['fire', 'plant', 'Incêndio'], shock: ['air', 'puddle', 'Descarga'], steam: ['water', 'ember', 'Vapor'] };
-const recipe = (k) => { const [e, g, t] = REACT[k]; return `<div class="recipe"><img src="${icons[e]}" alt=""><i>${k === 'plant' ? '→' : '+'}</i><img src="${icons[g]}" alt="">${k === 'plant' ? '' : '<i>=</i>'}<b>${t}</b></div>`; };
+const REACT = { plant: ['earth', 'plant', 'A Terra deixa plantas'], burn: ['fire', 'plant', 'Incêndio'], shock: ['air', 'puddle', 'Descarga'], steam: ['water', 'ember', 'Vapor'], springP: ['springP', 'plant', 'A nascente espalha plantas'], springW: ['springW', 'puddle', 'A nascente verte água'], springE: ['springE', 'ember', 'A nascente cospe brasas'], seal: ['burn', 'seal', 'A reação quebra o selo'] };
+const recipe = (k) => { const [e, g, t] = REACT[k], arrow = k !== 'burn' && k !== 'shock' && k !== 'steam'; return `<div class="recipe"><img src="${icons[e]}" alt=""><i>${arrow ? '→' : '+'}</i><img src="${icons[g]}" alt="">${arrow ? '' : '<i>=</i>'}<b>${t}</b></div>`; };
 const TOOL = { hammer: 'Martelo de Pedra', wind: 'Mão do Vento', tide: 'Maré' };
 const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
 const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
 const PCOL = ['#e0480c', '#1a6fe0', '#2f9a35', '#8265e0', '#b07a1c', '#c08a24'];
 const star = (on) => `<svg class="${on ? 'on' : 'off'}"><use href="#i-star"/></svg>`;
 
+// lv: fase em jogo; day: data, quando é o desafio do dia
+let lv = LEVELS[0], day = null, moveLog = [];
 let screen = 'title', level = 0, board = null, busy = false, tool = null, idle = 0, world = 0;
 
 // ---------------------------------------------------------------- telas
@@ -60,13 +66,13 @@ function show(name) {
 function titleInfo() {
   const n = unlocked(), t = save.stars.reduce((a, b) => a + (b || 0), 0);
   $('#btn-play').textContent = n ? 'Continuar' : 'Jogar!';
-  $('#title-info').innerHTML = n ? `${n < LEVELS.length ? `Fase ${n + 1} · ${WORLDS[Math.floor(n / PER_WORLD)].name}` : 'Todas as fases vencidas'}<span><svg><use href="#i-star"/></svg>${t} de ${LEVELS.length * 3}</span>` : '';
+  $('#title-info').innerHTML = n ? `${n < LEVELS.length ? `Fase ${n + 1} · ${WORLDS[chapterOf(n)].name}` : 'Todas as fases vencidas'}<span><svg><use href="#i-star"/></svg>${t} de ${LEVELS.length * 3}</span>` : '';
 }
-function setWorld(w, instant) {
-  setMusicWorld(w); document.body.style.setProperty('--w1', WCOL[w][0]); document.body.style.setProperty('--w2', WCOL[w][1]);
+function setWorld(w, instant) { // w: capítulo
+  const { w: sc, mood } = WORLDS[w]; setMusicWorld(sc); document.body.style.setProperty('--w1', WCOL[sc][0]); document.body.style.setProperty('--w2', WCOL[sc][1]);
   if (w === world && !instant) return;
   world = w; const b = r.bg;
-  if (instant) { b.a = b.b = w; b.m = 0; } else { if (b.m > 0.5) b.a = b.b; b.b = w; b.m = 0.001; }
+  if (instant) { b.a = b.b = sc; b.na = b.nb = mood; b.m = 0; } else { if (b.m > 0.5) { b.a = b.b; b.na = b.nb; } b.b = sc; b.nb = mood; b.m = 0.001; }
 }
 
 function dialog(html, handlers = {}) {
@@ -83,46 +89,122 @@ const HELP = [
 ];
 const HELP_LIVE = [...HELP.slice(0, 3), [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], [['burn', 'steam'], 'Duas reações na mesma jogada: +1 jogada. Três ou mais: +2.']];
 const HELP_FOES = [...HELP.slice(3), [['ice', 'puddle'], 'Gelo quebrado vira poça.'], [['lava', 'ember'], 'Lava apagada vira brasa.']];
+const HELP_NEW = [[['springP', 'plant'], 'A nascente nunca seca: espalha o chão dela em volta.'], [['burn', 'seal'], 'O selo só quebra com incêndio, descarga ou vapor.']];
 function helpDialog(back) {
-  const list = [...HELP_LIVE, ...((screen === 'game' ? level : unlocked()) < PER_WORLD ? [HELP[4]] : HELP_FOES)];
+  const at = screen === 'game' && !day ? level : unlocked(), list = [...HELP_LIVE, ...(at < PER_WORLD && !day ? [HELP[4]] : HELP_FOES), ...HELP_NEW.slice(0, day || at >= 64 ? 2 : at >= 32 ? 1 : 0)];
   dialog(`<h2>Como jogar</h2><div class="help">${list.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
 }
 function settings() {
   const inGame = screen === 'game';
   const tog = (k, n) => `<button class="tog" data-do="${k}" aria-pressed="${save[k]}">${n}<i></i></button>`;
-  const flip = (k) => (b) => { save[k] = !save[k]; b.setAttribute('aria-pressed', save[k]); applyVolumes(); persist(); };
-  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}<button class="tog" data-do="help">Como jogar<i></i></button>
+  const flip = (k) => (b) => { save[k] = !save[k]; b.setAttribute('aria-pressed', save[k]); applyVolumes(); lighten(); persistLocal(); };
+  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}${tog('light', 'Efeitos leves')}<button class="tog" data-do="help">Como jogar<i></i></button>${inGame ? '' : '<button class="tog" data-do="data">Meu progresso<i></i></button>'}
     <div class="row">${inGame ? '<button class="btn alt" data-do="quit">Sair</button>' : ''}<button class="btn" data-do="ok">${inGame ? 'Continuar' : 'Fechar'}</button></div>`, {
-    sound: flip('sound'), music: flip('music'), help: () => helpDialog(settings), ok: close, quit: () => { close(); lost(); show('map'); },
+    sound: flip('sound'), music: flip('music'), light: flip('light'), data: progressDialog, help: () => helpDialog(settings), ok: close, quit: () => { close(); gaveUp(); show('map'); },
   });
 }
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); toastTop(done); } catch { dialog(`<h2>Copie o texto</h2><textarea readonly>${text}</textarea><div class="row"><button class="btn" data-do="ok">Fechar</button></div>`, { ok: close }); $('#dialog textarea').select(); }
+}
+function progressDialog() {
+  dialog(`<h2>Meu progresso</h2><p>${cloud.on ? 'Seu progresso é salvo na nuvem. Vincule um e-mail para recuperá-lo em outro aparelho.' : 'O progresso fica neste aparelho. Guarde o código para levar a outro.'}</p>
+    ${cloud.on ? `<button class="tog" data-do="mail">${cloud.email() ? 'E-mail vinculado' : 'Vincular e-mail'}<i></i></button>` : ''}<button class="tog" data-do="out">Copiar código<i></i></button><button class="tog" data-do="in">Usar um código<i></i></button><button class="tog" data-do="rep">Copiar relatório de teste<i></i></button>
+    <div class="row"><button class="btn" data-do="ok">Voltar</button></div>`, {
+    out: () => copy(toCode(save), 'Código copiado.'), rep: () => copy(report(), 'Relatório copiado.'), ok: settings, mail: mailDialog,
+    in: () => { dialog(`<h2>Usar um código</h2><p>Nada se perde: ficam os melhores resultados dos dois.</p><textarea placeholder="Cole aqui" aria-label="Código"></textarea><p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Usar</button></div>`, { no: progressDialog, go: () => { const s = fromCode($('#dialog textarea').value); if (!s) { $('#err').textContent = 'Código inválido. Confira se copiou inteiro.'; return; } absorb(s); persist(); close(); show(screen); toastTop('Progresso recuperado.'); } }); },
+  });
+}
+function mailDialog() {
+  const field = (t, type) => `<input type="${type}" placeholder="${t}" aria-label="${t}" ${type === 'text' ? 'inputmode="numeric" autocomplete="one-time-code"' : 'autocomplete="email"'}>`, fail = (m) => { $('#err').textContent = m; };
+  dialog(`<h2>Vincular e-mail</h2><p>Enviamos um código para confirmar que o e-mail é seu.</p>${field('E-mail', 'email')}<p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Enviar</button></div>`, { no: progressDialog, go: async () => {
+    const mail = $('#dialog input').value.trim(); if (!/^\S+@\S+\.\S+$/.test(mail)) return fail('Confira o e-mail.');
+    const how = await cloud.sendCode(mail); if (!how) return fail('Não foi possível enviar agora. Tente de novo.');
+    dialog(`<h2>Digite o código</h2>${field('Código', 'text')}<p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Confirmar</button></div>`, { no: mailDialog, go: async () => { if (await cloud.confirmCode(mail, $('#dialog input').value.trim(), how)) { close(); show(screen); toastTop('E-mail vinculado.'); } else fail('Código incorreto ou vencido.'); } });
+  } });
+}
+// medições para o teste com jogadores: desempenho e dificuldade, sem dados pessoais
+const perf = { ms: 16.7, worst: 0, drops: 0 };
+function report() {
+  const g = r.gl, e = g.getExtension('WEBGL_debug_renderer_info'), L = Object.entries(save.stats).sort((a, b) => a[0] - b[0]);
+  return [`Magics · relatório de teste ${dayKey()}`, `Tela ${innerWidth}x${innerHeight} (x${devicePixelRatio}) · ${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'GPU não informada'}`, `Navegador ${navigator.userAgent}`,
+    `Quadros por segundo: ${Math.round(1000 / perf.ms)} em média, ${perf.worst ? Math.round(1000 / perf.worst) : '-'} no pior trecho · qualidade ${Math.round(r.quality * 100)}% · efeitos leves ${save.light ? 'sim' : 'não'}`,
+    `Fases vencidas: ${unlocked()} · sequência diária ${save.daily.streak}`, 'Fase: tentativas / vitórias / jogadas que sobraram', ...L.map(([k, [t, w, m]]) => `${+k + 1}: ${t} / ${w} / ${w ? (m / w).toFixed(1) : '-'}`)].join('\n');
+}
+function lighten() { r.light = save.light; fx.density = save.light ? 0.5 : 0.45 + 0.55 * ((r.quality - 0.5) / 0.5); document.body.classList.toggle('light', save.light); r.scene = r.scene && (r.free(r.scene), null); refit(); }
 
 function buildMap() {
-  const GAP = 104, n = LEVELS.length, cur = Math.min(unlocked(), n - 1), box = $('#map-in');
-  const W = Math.min(innerWidth, 520), top = 190, H = top + n * GAP + 4 * 110 + 110;
-  const pos = LEVELS.map((_, i) => [W / 2 + Math.sin(i * 0.95) * W * 0.29, H - 130 - i * GAP - (Math.floor(i / PER_WORLD) + 1) * 110]);
-  const curve = (to) => { let d = `M${pos[0]}`; for (let i = 1; i <= to; i++) { const [a, b] = pos[i - 1], [x, y] = pos[i], m = (b + y) / 2; d += `C${a},${m} ${x},${m} ${x},${y}`; } return d; };
-  const all = curve(n - 1), done = cur ? curve(cur) : '', art = landmarks(), line = (d, c, w, more = '') => `<path d="${d}" stroke="${c}" stroke-width="${w}" ${more}/>`;
+  const GAP = 104, n = LEVELS.length, open = unlocked(), cur = Math.min(open, n - 1), box = $('#map-in'), C = WORLDS.length;
+  const W = Math.min(innerWidth, 520), H = 190 + n * GAP + C * 110 + 110;
+  const pos = LEVELS.map((_, i) => [W / 2 + Math.sin(i * 0.95) * W * 0.29, H - 130 - i * GAP - (chapterOf(i) + 1) * 110]);
+  const curve = (from, to) => { let d = `M${pos[from]}`; for (let i = from + 1; i <= to; i++) { const [a, b] = pos[i - 1], [x, y] = pos[i], m = (b + y) / 2; d += `C${a},${m} ${x},${m} ${x},${y}`; } return d; };
+  const art = landmarks(), line = (d, c, w, more = '') => `<path d="${d}" stroke="${c}" stroke-width="${w}" ${more}/>`;
   box.style.height = H + 'px';
-  // caminho: trilho de pedra escura; a parte vencida vira ouro aceso
-  box.innerHTML = `<svg width="${W}" height="${H}" fill="none" stroke-linecap="round"><defs><filter id="glow" x="-20%" width="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>`
-    + line(all, '#04050d', 24, 'stroke-opacity=".38" transform="translate(0 7)"') + line(all, '#0c0e1d', 18, 'stroke-opacity=".82"') + line(all, '#8f93b5', 1.5, 'stroke-opacity=".28"')
-    + (done && line(done, '#ffb84a', 16, 'stroke-opacity=".5" filter="url(#glow)"') + line(done, '#7b5018', 13) + line(done, '#e6b45c', 9.500) + line(done, '#fff1c4', 3, 'stroke-opacity=".9"')) + '</svg>'
-    // paisagem: objetos de cada mundo flutuando do lado livre do caminho
-    + pos.map(([x], i) => { const w = Math.floor(i / PER_WORLD), k = i % PER_WORLD; if (k % 2 === 0 && k !== 4) return ''; const right = x < W / 2, sz = [0, 128, 0, 104, 88, 138, 0, 112][k], far = Math.abs(x - W / 2) < W * 0.1; if (far) return ''; const cx = right ? Math.min(W - sz * 0.36, x + W * 0.52) : Math.max(sz * 0.36, x - W * 0.52); return `<img class="mark" src="${art[w][(k * 3 + w) % 4]}" alt="" style="left:${cx}px;top:${pos[i][1]}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px;animation-delay:${-i * 0.7}s">`; }).join('')
-    + WORLDS.map((w, k) => { const got = save.stars.slice(k * PER_WORLD, (k + 1) * PER_WORLD).reduce((a, b) => a + (b || 0), 0), shut = k * PER_WORLD > unlocked(); return `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[k * PER_WORLD][1] + 98}px;--c1:${WCOL[k][0]};--c2:${WCOL[k][1]}"><h2><img src="${formIcons[0][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${PER_WORLD * 3}</small></span></h2></div>`; }).join('')
-    + pos.map(([x, y], i) => { const s = save.stars[i] || 0, w = Math.floor(i / PER_WORLD), lock = i > unlocked();
-      return `<button class="node ${i === unlocked() ? 'now' : ''}" data-level="${i}" ${lock ? 'disabled' : ''} aria-label="Fase ${i + 1}${lock ? ' bloqueada' : `, ${s} estrelas`}" style="left:${x}px;top:${y}px;--c1:${WCOL[w][0]};background-image:url(${medals[lock ? 4 : w]})">${i + 1}${s ? `<span class="st">${[1, 2, 3].map((k) => star(k <= s)).join('')}</span>` : ''}</button>`; }).join('');
-  $('#btn-next').textContent = unlocked() < n ? `Jogar fase ${cur + 1}` : 'Rejogar a última fase'; $('#btn-next').dataset.level = cur;
+  // cada capítulo é uma seção própria: o navegador só desenha as que estão perto da tela
+  box.innerHTML = WORLDS.map((w, k) => {
+    const s = k * PER_WORLD, e = chapterEnd(k), T = e < n ? pos[e][1] + 150 : 0, B = k ? pos[s][1] + 150 : H, f = Math.max(0, s - 1), all = curve(f, Math.min(n - 1, e)), done = cur > f ? curve(f, Math.min(cur, e)) : '';
+    const got = save.stars.slice(s, e).reduce((a, b) => a + (b || 0), 0), shut = s > open, col = WCOL[w.w];
+    // caminho: trilho de pedra escura; a parte vencida vira ouro aceso
+    let h = `<section style="top:${T}px;height:${B - T}px;contain-intrinsic-size:${W}px ${B - T}px"><svg width="${W}" height="${B - T}" viewBox="0 ${T} ${W} ${B - T}" fill="none" stroke-linecap="round">`
+      + line(all, '#04050d', 24, 'stroke-opacity=".38" transform="translate(0 7)"') + line(all, '#0c0e1d', 18, 'stroke-opacity=".82"') + line(all, '#8f93b5', 1.5, 'stroke-opacity=".28"')
+      + (done && line(done, '#ffb84a', 32, 'stroke-opacity=".1"') + line(done, '#ffb84a', 23, 'stroke-opacity=".2"') + line(done, '#7b5018', 13) + line(done, '#e6b45c', 9.5) + line(done, '#fff1c4', 3, 'stroke-opacity=".9"')) + '</svg>';
+    h += `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[s][1] + 98 - T}px;--c1:${col[0]};--c2:${col[1]}"><h2><img src="${formIcons[w.mood][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${(e - s) * 3}</small></span></h2></div>`;
+    for (let i = s; i < e; i++) {
+      const [x, y] = pos[i], j = (i - s) % PER_WORLD, sz = [0, 128, 0, 104, 88, 138, 0, 112][j];
+      // paisagem: objetos do lugar flutuando do lado livre do caminho
+      if (sz && Math.abs(x - W / 2) >= W * 0.1) { const cx = x < W / 2 ? Math.min(W - sz * 0.36, x + W * 0.52) : Math.max(sz * 0.36, x - W * 0.52); h += `<img class="mark" src="${art[w.w][(j * 3 + k) % 4]}" alt="" style="left:${cx}px;top:${y - T}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px;animation-delay:${-i * 0.7}s">`; }
+      const st = save.stars[i] || 0, lock = i > open;
+      h += `<button class="node ${i === open ? 'now' : ''}" data-level="${i}" ${lock ? 'disabled' : ''} aria-label="Fase ${i + 1}${lock ? ' bloqueada' : `, ${st} estrelas`}" style="left:${x}px;top:${y - T}px;--c1:${col[0]};background-image:url(${medals[lock ? 4 : w.w]})">${i + 1}${st ? `<span class="st">${[1, 2, 3].map((q) => star(q <= st)).join('')}</span>` : ''}</button>`;
+    }
+    return h + '</section>';
+  }).join('');
+  $('#btn-next').textContent = open < n ? `Jogar fase ${cur + 1}` : 'Rejogar a última'; $('#btn-next').dataset.level = cur;
   $('#star-total').textContent = save.stars.reduce((a, b) => a + (b || 0), 0);
+  // desafio e evento aparecem depois das primeiras fases
+  const today = dayKey(), more = open >= DAILY_FROM, ev = eventOf(today); for (const id of ['#btn-daily', '#btn-event']) $(id).hidden = !more;
+  if (more) { $('#btn-daily img').src = icons.prism; $('#btn-daily').classList.toggle('new', !save.daily.best[today]); $('#btn-event img').src = formIcons[0][ELEMENTS.indexOf(ev.el)]; }
   const sc = $('#map-scroll'); sc.scrollTop = pos[cur][1] - innerHeight * 0.55;
   sc.onscroll = () => {
     if (screen !== 'map') return; // ocultar o mapa também dispara scroll
     const mid = sc.scrollTop + innerHeight * 0.55; let w = 0;
     WORLDS.forEach((_, k) => { if (mid < pos[k * PER_WORLD][1] + 130) w = k; });
-    r.bg.scroll = sc.scrollTop / 1400; setWorld(w); $('#world-name').textContent = WORLDS[w].name;
+    r.bg.scroll = sc.scrollTop / 1400; setWorld(w); if ($('#world-name').textContent !== WORLDS[w].name) $('#world-name').textContent = WORLDS[w].name;
   };
   sc.onscroll();
+}
+
+// ---------------------------------------------------------------- desafio do dia, evento e recordes
+const DAILY_FROM = 5, num = (v) => v.toLocaleString('pt-BR'), dateBR = (k) => k.slice(8) + '/' + k.slice(5, 7);
+const giveAll = (list) => { for (const k of list) save.boosters[k]++; return list.length ? `<p class="gift">${list.map((k) => `<img src="${icons['t_' + k]}" alt="${TOOL[k]}">`).join('')}Você ganhou ${list.length > 1 ? `${list.length} ferramentas` : `1 ${TOOL[list[0]]}`}!</p>` : ''; };
+function dailyDialog() {
+  const today = dayKey(), { lv: l } = dailyOf(today), b = dailyBoard(today), first = weekKey(today), best = save.daily.best[today], n = streakNow(save.daily, today);
+  const week = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => { const k = addDays(first, i); return `<div class="${save.daily.best[k] ? 'won' : ''} ${k === today ? 'today' : ''}"><small>${d}</small><svg><use href="#i-star"/></svg></div>`; }).join('');
+  dialog(`<h2>Desafio do dia</h2><p class="sub">${dateBR(today)}, igual para todos</p><div class="week">${week}</div><p>${n ? `<b>${n} ${n > 1 ? 'dias seguidos' : 'dia'}.</b> ` : ''}Prêmio extra no 3º e no 7º dia seguido.</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div>${best ? `<p>Seu recorde hoje: <b>${num(best)}</b></p>` : `<p>${l.moves} jogadas, sem ferramentas. Tente quantas vezes quiser.</p>`}
+    <div class="row"><button class="btn alt" data-do="rank">Ranking</button><button class="btn" data-do="go">Jogar!</button></div><button class="link" data-do="back">Voltar ao mapa</button>`, { go: () => { close(); start(-1, dailyBoard(dayKey()), dayKey()); }, rank: () => rankDialog(dailyDialog), back: close });
+}
+async function rankDialog(back) {
+  const today = dayKey(), rows = Object.entries(save.daily.best).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const mine = rows.length ? `<ol class="rank">${rows.map(([k, v]) => `<li class="${k === today ? 'me' : ''}"><span>${k === today ? 'Hoje' : dateBR(k)}</span><b>${num(v)}</b></li>`).join('')}</ol>` : '<p>Vença o desafio do dia para marcar seu primeiro recorde.</p>';
+  const draw = (all) => dialog(`<h2>${cloud.on ? 'Ranking de hoje' : 'Seus recordes'}</h2>${all}${cloud.on ? `<p class="sub">Seus melhores dias</p>` : ''}${mine}<div class="row">${save.daily.best[today] ? '<button class="btn alt" data-do="share">Desafiar amigos</button>' : ''}<button class="btn" data-do="ok">Voltar</button></div>`, { ok: back, share: () => share(save.daily.best[today]) });
+  if (!cloud.on) return draw('');
+  draw('<p id="top">Carregando…</p>'); const top = await cloud.top(today), el = $('#top'); if (!el) return;
+  if (!top) { el.textContent = 'Sem conexão agora. Tente mais tarde.'; return; }
+  if (!top.length) { el.textContent = 'Ninguém pontuou ainda. Seja o primeiro nome da lista!'; return; }
+  const ol = document.createElement('ol'); ol.className = 'rank'; top.forEach((t, i) => { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = `${i + 1}. ${t.name}`; b.textContent = num(t.score); if (t.me) li.className = 'me'; li.append(s, b); ol.append(li); }); el.replaceWith(ol);
+}
+async function share(score) {
+  const n = streakNow(save.daily, dayKey()), text = `Fiz ${num(score)} pontos no desafio de hoje do Magics${n > 1 ? `, no meu ${n}º dia seguido` : ''}. O tabuleiro é igual para todos: consegue mais?`, url = location.origin + location.pathname;
+  if (navigator.share) { try { await navigator.share({ text, url }); } catch { /* cancelado */ } } else copy(`${text} ${url}`, 'Texto copiado.');
+}
+function eventDialog() {
+  const today = dayKey(), ev = eventOf(today), w = save.week.id === weekKey(today) ? save.week : { pts: 0, got: 0 }, max = STEPS[STEPS.length - 1][0], left = weekLeft(today), next = STEPS[w.got];
+  dialog(`<h2>${ev.name}</h2><p>Cada peça de ${NAME[ev.el]} destruída vale 1 ponto, em qualquer fase.</p><div class="total">${num(w.pts)}</div><div class="track"><i style="width:${Math.min(100, (w.pts / max) * 100)}%"></i></div>
+    <div class="steps">${STEPS.map(([p, g], i) => `<div class="${i < w.got ? 'won' : ''}"><span>${g.map((k) => `<img src="${icons['t_' + k]}" alt="${TOOL[k]}">`).join('')}</span><b>${i < w.got ? '✓' : num(p)}</b></div>`).join('')}</div>
+    <p>${next ? `Faltam ${num(next[0] - w.pts)} para o próximo prêmio.` : 'Você levou todos os prêmios!'} ${left > 1 ? `Termina em ${left} dias.` : 'Termina hoje.'}</p><div class="row"><button class="btn" data-do="ok">Fechar</button></div>`, { ok: close });
+}
+// soma ao evento o que foi destruído desde a última contagem
+function bank() {
+  if (!board || !save.stars[DAILY_FROM - 1]) return ''; const today = dayKey(), n = board.count[eventOf(today).el], add = n - (board.banked || 0); board.banked = n;
+  return giveAll(addWeek(save.week, today, add)).replace('Você ganhou', 'Evento da semana:').replace('!<', '<');
 }
 
 // ---------------------------------------------------------------- partida
@@ -130,22 +212,31 @@ const goalImg = (g) => `<img src="${icons[g.k]}" alt="${NAME[g.k]}">`;
 // vitórias seguidas dão peças especiais no começo da próxima fase
 const PERK = { h: ['line', 'Varredura'], b: ['bomb', 'Explosão'], p: ['prism', 'Prisma'] };
 const perks = () => ['h', 'b', 'p'].slice(0, Math.min(save.streak, 3));
-function lost() { if (save.streak) { save.streak = 0; persist(); } }
+function lost() { // derrota: encerra a sequência e conta para a ajuda
+  bank(); if (!day) { save.streak = 0; save.fails[level] = (save.fails[level] || 0) + 1; } persist();
+}
+const gaveUp = () => { if (board && board.moves < board.total) lost(); };
+// ajuda discreta para quem empaca: jogadas a mais depois de 3 e de 6 derrotas na mesma fase
+const helpOf = (n) => ((save.fails[n] || 0) >= 6 ? 5 : (save.fails[n] || 0) >= 3 ? 3 : 0);
+const boardOf = (n) => new Board({ ...LEVELS[n], moves: LEVELS[n].moves + helpOf(n) });
 function intro(n) {
-  const lv = LEVELS[n], b = new Board(lv), f = formsOf(n); setForms(f);
-  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${lv.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.learn ? recipe(lv.learn) : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
+  const lv = LEVELS[n], b = boardOf(n), more = helpOf(n), f = formsOf(n); setForms(f);
+  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${b.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${more ? `<div class="perks"><b>+${more} jogadas</b><span>Um reforço para você passar desta fase</span></div>` : ''}${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.learn ? recipe(lv.learn) : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
     <div class="row"><button class="btn alt" data-do="back">Voltar</button><button class="btn" data-do="go">Jogar!</button></div>`, {
     go: () => { close(); start(n, b); }, back: () => { close(); if (screen !== 'map') show('map'); },
   });
 }
-function start(n, b) {
-  b.gift(perks()); level = n; board = b; busy = true; finishing = false; fast = false; tool = null; idle = 0; seen = new Set();
-  setForms(formsOf(n)); fx.warm(); show('game'); setWorld(Math.floor(n / PER_WORLD));
-  $('#lvl').textContent = 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
+const stat = () => (save.stats[level] ??= [0, 0, 0]);
+function start(n, b, date = null) {
+  day = date; lv = day ? dailyOf(day).lv : LEVELS[n]; moveLog = []; if (!day) b.gift(perks()); level = n; board = b; b.total = b.moves; if (!day) { stat()[0]++; persistLocal(); }
+  const chapter = day ? dailyOf(day).chapter : chapterOf(n); $('#tools').classList.toggle('only', !!day);
+  busy = true; finishing = false; fast = false; tool = null; idle = 0; seen = new Set();
+  setForms(formsOf(day ? dailyOf(day).index : n)); fx.warm(); show('game'); setWorld(chapter);
+  $('#lvl').textContent = day ? 'Desafio do dia' : 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
   document.querySelectorAll('.score em').forEach((e, i) => { e.style.left = STAR_AT[i] + '%'; e.className = ''; });
   shown = { score: 0, goals: board.goals.map((g) => g.n), moves: board.moves }; $('#score').textContent = 0; $('#bar').style.width = 0;
-  view.attach(board, TINT[Math.floor(n / PER_WORLD)]); refit(); hud(); tools();
+  view.attach(board, TINT[WORLDS[chapter].w]); refit(); hud(); tools();
   const me = board; view.wait(0.9).then(() => { if (board === me) busy = false; });
 }
 let shown = {};
@@ -158,13 +249,13 @@ function barAt(v, s) {
 }
 function hud() {
   if (!board) return;
-  $('#moves').textContent = shown.moves; $('#orb').style.setProperty('--p', Math.max(0, shown.moves) / LEVELS[level].moves); $('.moves').classList.toggle('low', shown.moves <= 5 && !board.won());
+  $('#moves').textContent = shown.moves; $('#orb').style.setProperty('--p', Math.max(0, shown.moves) / board.total); $('.moves').classList.toggle('low', shown.moves <= 5 && !board.won());
   board.goals.forEach((g, i) => {
     const el = $('#goals').children[i], left = board.goalLeft(g);
     shown.goals[i] = left;
     el.lastElementChild.textContent = left || '✓'; el.classList.toggle('ok', !left);
   });
-  const s = LEVELS[level].stars; $('#bar').style.width = barAt(board.score, s) + '%';
+  const s = lv.stars; $('#bar').style.width = barAt(board.score, s) + '%';
   document.querySelectorAll('.score em').forEach((e, i) => { if (board.score >= s[i] && !e.className) { e.className = 'on'; play('star', i); } });
 }
 function tools() {
@@ -172,6 +263,7 @@ function tools() {
 }
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
+function toastTop(t) { const e = document.createElement('div'); e.className = 'note'; e.setAttribute('role', 'status'); e.textContent = t; ui.append(e); setTimeout(() => e.remove(), 2600); }
 function banner(text, c, mini) { const s = document.createElement('span'); s.textContent = text; if (mini) { s.className = 'mini'; s.style.top = Math.max(4, view.py(0) - view.cs * 0.5 - 46) + 'px'; } if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1500); }
 
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
@@ -219,17 +311,20 @@ async function turn(it) {
   return ok;
 }
 async function win() {
+  board.left = board.moves;
   // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
   const me = board; finishing = true;
   for (let i = 0; i < 7; i++) view.at(i * 0.28, () => { play('firework'); fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4)); });
   const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); return view.wait(1.3); });
   await Promise.all([runPhases(board.finale()), announced]);
   finishing = false; if (board !== me) return;
-  const st = LEVELS[level].stars, got = Math.max(1, st.filter((s) => board.score >= s).length), first = !save.stars[level];
+  if (day) return winDay();
+  const left = me.left ?? 0, S = stat(); S[1]++; S[2] += left; delete save.fails[level]; const evGift = bank();
+  const st = lv.stars, got = Math.max(1, st.filter((s) => board.score >= s).length), first = !save.stars[level];
   save.stars[level] = Math.max(save.stars[level] || 0, got); save.best[level] = Math.max(save.best[level] || 0, board.score);
   let gift = '';
   if (first) { const k = ['hammer', 'wind', 'tide'][level % 3]; save.boosters[k]++; gift = `<p class="gift"><img src="${icons['t_' + k]}" alt="">Você ganhou 1 ${TOOL[k]}!</p>`; }
-  save.streak = (save.streak || 0) + 1; persist(); fx.confetti(r.W, r.H); for (let i = 0; i < 6; i++) setTimeout(() => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.1 + Math.random() * 0.4)), i * 260);
+  gift += evGift; save.streak = (save.streak || 0) + 1; persist(); fx.confetti(r.W, r.H); for (let i = 0; i < 6; i++) setTimeout(() => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.1 + Math.random() * 0.4)), i * 260);
   const lastLv = level === LEVELS.length - 1;
   dialog(`<h2>Fase ${level + 1} vencida!</h2><div class="dstars">${star(0).repeat(3)}</div><div class="total">${board.score.toLocaleString('pt-BR')}</div><p>${lastLv ? 'Você dominou os quatro elementos!' : `Recorde: ${save.best[level].toLocaleString('pt-BR')}`}</p>${gift}
     <div class="row"><button class="btn alt" data-do="map">Mapa</button>${lastLv ? '' : '<button class="btn" data-do="next">Próxima</button>'}</div>`, {
@@ -238,12 +333,18 @@ async function win() {
   const stars = document.querySelectorAll('.dstars svg');
   for (let i = 0; i < got; i++) setTimeout(() => { stars[i].setAttribute('class', 'on'); play('star', i); }, 350 + i * 380);
 }
+function winDay() {
+  const b = board, { first, record, gifts } = winDaily(save.daily, day, b.score), gift = giveAll(gifts) + bank(), n = save.daily.streak, st = lv.stars.filter((s) => b.score >= s).length; persist(); cloud.sendDaily(day, moveLog);
+  dialog(`<h2>Desafio vencido!</h2><div class="dstars">${star(0).repeat(3)}</div><div class="total">${num(b.score)}</div><p>${record ? 'Novo recorde de hoje!' : `Seu recorde hoje: ${num(save.daily.best[day])}`}</p>${first ? `<p>${n > 1 ? `${n} dias seguidos! ` : ''}Amanhã tem um tabuleiro novo.</p>` : ''}${gift}
+    <div class="row"><button class="btn alt" data-do="map">Mapa</button><button class="btn" data-do="share">Desafiar amigos</button></div><button class="link" data-do="again">Jogar de novo</button>`, { map: () => { close(); show('map'); }, share: () => share(b.score), again: () => { close(); start(-1, dailyBoard(day), day); } });
+  const stars = document.querySelectorAll('.dstars svg'); for (let i = 0; i < Math.max(1, st); i++) setTimeout(() => { stars[i].setAttribute('class', 'on'); play('star', i); }, 350 + i * 380);
+}
 function lose() {
-  const again = () => { close(); start(level, new Board(LEVELS[level])); }, me = board;
+  const again = () => { close(); day ? start(-1, dailyBoard(day), day) : start(level, boardOf(level)); }, me = board;
   const left = `<div class="dgoals">${board.goals.filter((g) => board.goalLeft(g)).map((g) => `<div>${goalImg(g)}<b>${board.goalLeft(g)}</b></div>`).join('')}</div>`;
   // segunda chance, uma vez por partida: troca a ferramenta mais abundante por 5 jogadas
   const k = Object.keys(TOOL).sort((a, b) => save.boosters[b] - save.boosters[a])[0];
-  if (!board.extra && save.boosters[k] > 0) {
+  if (!day && !board.extra && save.boosters[k] > 0) {
     dialog(`<h2>Quase lá!</h2><p>As jogadas acabaram. Ainda faltava:</p>${left}<div class="deal"><span><img src="${icons['t_' + k]}" alt="">1 ${TOOL[k]}</span><i>→</i><b>+5 jogadas</b></div>
       <div class="row"><button class="btn alt" data-do="no">Sair</button><button class="btn" data-do="more">Continuar</button></div>`, {
       no: () => { lost(); over(); },
@@ -259,6 +360,7 @@ const stage = $('#stage');
 async function trySwap(a, b) {
   view.selected = -1; idle = 0;
   if (tool === 'wind') { if (!board.movable(a) || !board.movable(b)) return; spend('wind'); await turn(board.play(a, b, true)); tool = null; tools(); return; }
+  if (day && board.validSwap(a, b)) moveLog.push([a, b]);
   turn(board.play(a, b));
 }
 function spend(k) { save.boosters[k]--; persist(); document.querySelectorAll('.boost').forEach((b) => b.classList.remove('on')); $('#toast').classList.remove('on'); }
@@ -286,6 +388,7 @@ ui.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.closest('#dialog')) return; play('click');
   if (b.id === 'btn-play') { show('map'); const n = unlocked(); if (n && n < LEVELS.length) intro(n); }
   else if (b.dataset.level) intro(+b.dataset.level);
+  else if (b.id === 'btn-daily') dailyDialog(); else if (b.id === 'btn-event') eventDialog();
   else if (b.dataset.act === 'title') { show('title'); }
   else if (b.dataset.act === 'settings' || b.dataset.act === 'pause') settings();
   else if (b.dataset.boost) {
@@ -320,16 +423,24 @@ function drawTitle(S, t) {
 let prev = performance.now(), acc = 0, frames = 0, titleT = 0, titleSet = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - prev) / 1000; prev = now; let dt = Math.min(raw, 0.05);
+  if (now >= prev && now - prev < 9.5) return; // telas de 120 Hz ou mais: 60 quadros bastam e poupam bateria
+  const raw = Math.max(0, now - prev) / 1000; prev = now; let dt = Math.min(raw, 0.05);
   if (slow > 0) { slow -= dt; dt *= 0.4; }
   // se o aparelho não acompanha, reduz resolução e partículas
-  if (raw < 0.25) { acc += raw; if (++frames === 80) { const ms = (acc / frames) * 1000; if (ms > 23 && r.quality > 0.5) { r.quality = Math.max(0.5, r.quality - 0.18); fx.density = Math.max(0.45, fx.density - 0.18); refit(); } acc = frames = 0; } }
+  if (raw < 0.25 && document.visibilityState === 'visible') {
+    acc += raw; frames++; const ms = (acc / frames) * 1000;
+    if (frames === 60 || (frames === 14 && ms > 38)) {
+      if (screen === 'game') { perf.ms += (ms - perf.ms) * 0.15; perf.worst = Math.max(perf.worst, ms); }
+      if (ms > 21 && r.quality > 0.5) { r.quality = Math.max(0.5, r.quality - (ms > 38 ? 0.25 : 0.14)); save.quality = r.quality; persistLocal(); lighten(); }
+      acc = frames = 0;
+    }
+  }
   if (finishing && fast) dt = Math.min(dt * 2.6, 0.06);
   const paused = screen === 'game' && !$('#veil').hidden && !finishing && busy;
   if (!paused) view.update(dt);
-  const b = r.bg; if (b.m > 0) { b.m += dt * 1.4; if (b.m >= 1) { b.a = b.b; b.m = 0; } }
-  if (screen === 'title') { b.scroll += dt * 0.03; titleT += dt; if (titleT > 9) { titleT = 0; setWorld((world + 1) % 4); setForms(formsOf(++titleSet % SET_COUNT)); } }
-  fx.ambient(world, dt, r.W, r.H); fx.update(dt);
+  const b = r.bg; if (b.m > 0) { b.m += dt * 1.4; if (b.m >= 1) { b.a = b.b; b.na = b.nb; b.m = 0; } }
+  if (screen === 'title') { b.scroll += dt * 0.03; titleT += dt; if (titleT > 9) { titleT = 0; setWorld((world + 1) % WORLDS.length); setForms(formsOf(++titleSet % SET_COUNT)); } }
+  fx.ambient(WORLDS[world].w, dt, r.W, r.H); fx.update(dt);
   if (board && !busy && $('#veil').hidden) {
     idle += dt;
     if (idle > 6 && !view.hint && !tool) { const m = board.possibleMoves().map((x) => [evaluate(board, x), x]).sort((p, q) => q[0] - p[0])[0]; if (m) view.hint = m[1].map((i) => board.cells[i].piece.id); }
@@ -338,9 +449,10 @@ function frame(now) {
   r.showBig = screen === 'title';
   r.render(dt, (S, A, G, flush) => { if (r.showBig) { drawTitle(S, r.time); flush('big'); } view.draw(S); fx.draw(A, G); });
 }
-document.body.dataset.screen = 'title'; titleInfo(); refit(); setWorld(0, true);
+document.body.dataset.screen = 'title'; titleInfo(); lighten(); setWorld(0, true);
+cloud.begin(() => { if (screen !== 'game') show(screen); }); // sincroniza se a nuvem estiver configurada
 // começa com o cenário já na tela (ou segue sem ele se a rede demorar); os outros vêm em seguida
 Promise.race([r.plate(0).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(0).ready.then(() => [1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
 
 // Gancho de testes (npm run dev): não existe na versão publicada
-if (import.meta.env.DEV) window.__magics = { r, fx, view, save, start: (n) => { close(); start(n, new Board(LEVELS[n])); }, get board() { return board; }, get busy() { return busy; }, turn: (it) => turn(it), play, applyVolumes };
+if (import.meta.env.DEV) window.__magics = { r, fx, view, save, start: (n) => { close(); start(n, new Board(LEVELS[n])); }, daily: () => { close(); start(-1, dailyBoard(dayKey()), dayKey()); }, get log() { return moveLog; }, report, show, get board() { return board; }, get busy() { return busy; }, turn: (it) => turn(it), play, applyVolumes };

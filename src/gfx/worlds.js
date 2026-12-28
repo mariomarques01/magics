@@ -2,7 +2,7 @@
 // scripts/cenarios); aqui só se anima o que se mexe: água, luz, nuvens, fumaça, lava.
 import { FXLIB } from './fx3d.js';
 
-export const WORLD_FS = (HEAD, LIB) => HEAD + LIB + `in vec2 p; out vec4 o; uniform float T,M,asp,scroll; uniform int A,B; uniform sampler2D PA,PB,DA,DB;
+export const WORLD_FS = (HEAD, LIB) => HEAD + LIB + `in vec2 p; out vec4 o; uniform float T,M,N,asp,scroll; uniform int A,B; uniform sampler2D PA,PB,DA,DB;
 ` + FXLIB.replace('uniform float U,T;', 'uniform float U;') + `
 // placa: cor + profundidade (0 a .7 = distância, .8 = céu, 1 = água ou lava)
 vec4 plate(int i,vec2 u){ return i==0?vec4(texture(PA,u).rgb,texture(DA,u).r):vec4(texture(PB,u).rgb,texture(DB,u).r); }
@@ -14,4 +14,7 @@ vec3 W(int w,int s){ float z=min(1.,1.82/asp); vec2 k=vec2(p.x*asp*z*.25+.5,p.y*
   else { if(c.a>.72){ vec2 of=(vn(vec3(q*3.,T*.03)).rb-.5)*.01; float f=vn(vec3(q*vec2(2.,1.)*2.1,T*.05)).r; if(c.a>.9) c.rgb=max(c.rgb,plate(s,q+of).rgb*.8); if(c.a>.85) c.rgb*=.72+.62*f; } else { float ht=smoothstep(.45,.9,c.r-c.b*1.2); c.rgb*=1.+ht*(vn(vec3(q*vec2(2.,1.)*3.5+vec2(0.,T*.05),T*.06)).r-.5)*1.1; }
     vec2 V=vec2(.05-off*.6,.635); vec2 e=vec2(px,y)-V; if(e.y>-.08){ float h=max(e.y,0.),wd=.05+.36*pow(h,.75); vec3 w1=vn(vec3(e.x*.7,e.y*.5-T*.02,T*.012)); e.x+=(w1.r-.5)*.5*h-.12*h*h; vec3 n=vn(vec3(e.x/wd*.12,e.y*.62-T*.026,.3+T*.006)),m=vn(vec3(e.x*1.5,e.y*1.5-T*.055,.6+T*.01)); float d=(1.-abs(e.x)/wd)*1.1+(n.g-.5)*1.1+(m.g-.5)*.8+.25; float a=smoothstep(.0,.8,d)*smoothstep(-.03,.05,e.y)*smoothstep(1.3,.35,h)*.9; vec3 m2=vn(vec3(e.x*1.5-.06,e.y*1.5+.05-T*.055,.6+T*.01)); float l=clamp(.4+(m.g-m2.g)*2.4+(n.g-.5)*.5,0.,1.); vec3 pl=mix(vec3(.2,.09,.22),vec3(.66,.42,.5),l)+vec3(1.,.3,.06)*exp(-h*6.5)*(.25+.9*l); c.rgb=mix(c.rgb,pl,a*smoothstep(.5,.75,c.a+step(.0,e.y))); vec3 f=vn(vec3(e.x*2.2,e.y*1.2-T*.24,T*.05)); float ft=exp(-pow(abs(e.x)/(.045+.05*h),2.))*exp(-h*26.)*smoothstep(-.05,.01,e.y); c.rgb+=fireC(clamp(ft*(.35+1.2*f.r),0.,1.))*.9; } c.rgb+=vec3(1.,.28,.06)*exp(-length(e*vec2(1.,.8))*4.2)*.32; }
   return c.rgb; }
-void main(){ vec3 c=W(A,0); if(M>.001) c=mix(c,W(B,1),M); c*=1.-.22*pow(length(p*vec2(.72,.8)),3.); c+=(hash(p*733.+fract(T))-.5)*.012; o=vec4(max(c*1.1,0.),0.); }`;
+void main(){ vec3 c=W(A,0); if(M>.001) c=mix(c,W(B,1),M); float l=dot(c,vec3(.3,.55,.15)),K=clamp(N,0.,1.),J=clamp(N-1.,0.,1.),hot=smoothstep(.1,.45,c.r-c.b)*smoothstep(.35,.9,c.r); // hora do dia: entardecer (1) e noite (2)
+  float sea=(A==1?1.-M:0.)+(B==1?M:0.); vec3 dk=c*mix(vec3(.78,.5,.72),vec3(1.12,.76,.56),smoothstep(.1,.8,l))*.92+vec3(.05,.015,.05); dk=mix(dk,c*vec3(1.25,.62,.86)+vec3(.05,.0,.07),sea); vec3 nt=mix(c,vec3(l),.55)*vec3(.3,.42,.78)+vec3(.012,.02,.055); nt=mix(nt,c*.92,hot*.85); c=mix(c,dk,K*(1.-J)); c=mix(c,nt,J);
+  if(J>.01){ float z=min(1.,1.82/asp); vec2 k=vec2(p.x*asp*z*.25+.5,p.y*z*.5+.5); float sky=M<.5?plate(A,k).a:plate(B,k).a; int w=M<.5?A:B; if((w==0||w==2)&&sky>.72&&sky<.9){ vec2 g=vec2(p.x*asp,p.y)*26.,h=hash2(floor(g)),f=fract(g)-.2-.6*h; float s=step(.8,hash(floor(g)+9.)); c+=vec3(.8,.88,1.)*s*exp(-dot(f,f)*(90.+160.*h.x))*(.55+.45*sin(T*(1.+2.*h.y)+h.x*30.))*J*smoothstep(-.15,.35,p.y); } }
+  c*=1.-.22*pow(length(p*vec2(.72,.8)),3.); c+=(hash(p*733.+fract(T))-.5)*.012; o=vec4(max(c*1.1,0.),0.); }`;

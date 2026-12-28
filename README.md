@@ -1,6 +1,6 @@
 # Magics: Reino dos Elementos
 
-Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. São 32 fases em quatro mundos.
+Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. São 100 fases em doze capítulos, mais um desafio novo por dia.
 
 **Jogar:** https://mariomarques01.github.io/magics/
 
@@ -18,6 +18,13 @@ Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água a
 Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. As regras não mudam.
 
 Vitórias seguidas dão peças especiais no começo da fase (varredura, depois bomba, depois prisma). Quando as jogadas acabam, dá para trocar uma ferramenta por mais 5, uma vez por partida.
+
+### Capítulos, desafio do dia e evento
+
+- Fases 33 em diante: **nascentes**, que não quebram e vertem planta, poça ou brasa em volta. Fases 65 em diante: **selos**, que só quebram com reação (incêndio, descarga ou vapor).
+- Depois de 3 derrotas na mesma fase, o jogador recebe +3 jogadas; depois de 6, +5.
+- **Desafio do dia**: tabuleiro definido pela data, igual para todos, sem ferramentas. Dias seguidos rendem prêmios.
+- **Evento da semana**: um elemento por semana; cada peça dele destruída vale um ponto.
 
 ### Tabuleiro vivo
 
@@ -38,11 +45,16 @@ npm install
 npm run dev      # servidor local
 npm test         # regras e fases (um robô confere se todas são vencíveis)
 npm run tune     # taxa de vitória simulada; com "-- --write" recalibra jogadas e estrelas
+npm run curva    # taxa de vitória para iniciante, médio e bom ("-- --diarios" para os desafios)
+npm run fases    # recria as fases 33 a 100
+npm run desafios # recria os 140 desafios diários
 npm run sons     # mede os sons; com "-- pasta" grava em WAV
 npm run build
 ```
 
 - `src/core/`: regras puras, fases e robô de teste
+- `src/core/daily.js`: desafio do dia, evento da semana e conferência de partidas
+- `src/core/merge.js`: união de progressos e código de backup
 - `src/core/forms.js`: formas dos elementos por fase
 - `src/gfx/`: WebGL2 próprio, sem engine. Peças e efeitos são shaders e partículas; `worlds.js` anima os cenários
 - `src/assets/w*.webp`: cenários 3D já renderizados (cor e profundidade). Para refazer, com o vite na porta 5199 e o Playwright instalado: `node scripts/cenarios/gerar.cjs` (cenas em `placa.js`)

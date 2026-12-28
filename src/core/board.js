@@ -15,6 +15,8 @@ export const REACTION = { plant: { el: FIRE, kind: 'burn' }, puddle: { el: AIR, 
 // o obstáculo destruído também marca o chão
 const TRACE = { ice: 'puddle', lava: 'ember' };
 const EMBER_TURNS = 4;
+// nascente: fonte permanente que verte o próprio chão nas casas em volta
+const SPRING = { P: 'plant', W: 'puddle', E: 'ember' }, SPRING_TURNS = 2;
 
 const LINE_STEP = 0.035; // atraso por célula conforme o raio avança (s)
 
@@ -30,6 +32,8 @@ export function mulberry(seed) {
 
 const SOIL = { p: 'plant', w: 'puddle', e: 'ember' };
 let nextId = 1;
+// Math.hypot varia no último dígito entre navegadores; a raiz não (o desafio do dia é conferido em outro aparelho)
+const dist = (x, y) => Math.sqrt(x * x + y * y);
 const isElement = (p) => !!p && p.type <= AIR;
 
 export class Board {
@@ -40,7 +44,7 @@ export class Board {
     this.moves = level.moves;
     this.score = 0;
     this.chain = 0;
-    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0, plant: 0, burn: 0, shock: 0, steam: 0 };
+    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0, seal: 0, plant: 0, burn: 0, shock: 0, steam: 0 };
     this.living = !!level.living; this.reacts = 0; // reações nesta jogada
     this.cells = [];
     const initial = { ...this.count };
@@ -50,6 +54,8 @@ export class Board {
         if (ch === '#') c.void = true;
         else if ('123'.includes(ch)) { c.blocker = 'ice'; c.hp = +ch; initial.ice++; }
         else if ('abc'.includes(ch)) { c.blocker = 'stone'; c.hp = 'abc'.indexOf(ch) + 1; initial.stone++; }
+        else if (ch in SPRING) { c.blocker = 'spring'; c.hp = 1; c.source = SPRING[ch]; }
+        else if (ch === 's' || ch === 'S') { c.blocker = 'seal'; c.hp = ch === 's' ? 1 : 2; initial.seal++; }
         else if (ch === 'l') { c.blocker = 'lava'; c.hp = 2; initial.lava++; }
         else {
           if (ch === 'f' || ch === 'F') { c.fog = true; initial.fog++; }
@@ -199,6 +205,12 @@ export class Board {
       if (hurt.has(key)) return;
       hurt.add(key);
       const c = this.cells[i], kind = c.blocker;
+      if (kind === 'spring') { // não se quebra: cada golpe a faz verter
+        const free = this.around(i).filter((n) => this.bare(n) && !settled.has(n));
+        if (free.length) { setGround(free[Math.floor(this.rng() * free.length)], c.source, t + 0.12); ev.damage.push({ i, kind, hp: 1, t, el }); }
+        return;
+      }
+      if (kind === 'seal' && src[0] !== 'r' && src !== 'hammer') return; // só cede a reações do chão
       c.hp = Math.max(0, c.hp - (WEAKNESS[kind] === el ? 2 : 1));
       if (kind === 'lava') this.lavaHit = true;
       if (!c.hp) { c.blocker = null; this.count[kind]++; shielded.add(i); if (this.living && TRACE[kind]) setGround(i, TRACE[kind], t + 0.12); }
@@ -261,7 +273,7 @@ export class Board {
     const bomb = (i, r, t, el, el2) => {
       const [x, y] = this.xy(i);
       ev.fx.push({ kind: 'bomb', x, y, r, t, el, el2 });
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) push(this.idx(x + dx, y + dy), t + 0.06 + 0.04 * Math.hypot(dx, dy), el, `b${i}@${t}`);
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) push(this.idx(x + dx, y + dy), t + 0.06 + 0.04 * dist(dx, dy), el, `b${i}@${t}`);
     };
     const ofType = (type) => this.cells.flatMap((c, i) => (c.piece?.type === type ? [i] : []));
     const chainBolts = (i, type, t, each) => {
@@ -292,7 +304,7 @@ export class Board {
       remove(a, 0, p.type); remove(b, 0, q.type);
       if (p.type === PRISM && q.type === PRISM) {
         ev.fx.push({ kind: 'nova', x: bx, y: by, t: 0 });
-        this.cells.forEach((_, i) => { const [x, y] = this.xy(i); push(i, 0.45 + 0.07 * Math.hypot(x - bx, y - by), PRISM, 'nova'); });
+        this.cells.forEach((_, i) => { const [x, y] = this.xy(i); push(i, 0.45 + 0.07 * dist(x - bx, y - by), PRISM, 'nova'); });
       } else if (p.type === PRISM || q.type === PRISM) {
         const o = p.type === PRISM ? q : p;
         if (!o.special) chainBolts(b, o.type, 0, (j, t) => push(j, t, o.type, 'p'));
@@ -366,6 +378,7 @@ export class Board {
   }
 
   // ---------- chão vivo ----------
+  around(i) { const [x, y] = this.xy(i), out = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = this.idx(x + a, y + b); if (n >= 0 && n !== i) out.push(n); } return out; }
   bare(i) { const c = this.cells[i]; return !c.void && !c.blocker && !c.ground; }
   // mancha ligada à casa i, com a distância d; all: todas as manchas do mesmo tipo
   patch(i, all = false) {
@@ -378,6 +391,10 @@ export class Board {
   live() {
     const changes = [], plants = [];
     this.cells.forEach((c, i) => {
+      if (c.source && ++c.life >= SPRING_TURNS) {
+        c.life = 0; const free = this.around(i).filter((n) => this.bare(n));
+        if (free.length) { const n = free[Math.floor(this.rng() * free.length)], q = this.cells[n]; q.ground = c.source; q.life = EMBER_TURNS + 1; if (c.source === 'plant') this.count.plant++; changes.push({ i: n, to: c.source, t: 0 }); }
+      }
       if (c.ground === 'ember' && --c.life <= 0) { c.ground = null; changes.push({ i, to: null, t: 0 }); }
       if (c.ground === 'plant') for (const n of this.neighbors(i)) if (this.bare(n)) plants.push(n);
     });
@@ -507,7 +524,7 @@ export class Board {
   // Martelo: atinge uma célula qualquer (quebra o obstáculo inteiro).
   *smash(i) {
     const c = this.cells[i];
-    if (c.void || c.piece?.type === RELIC) return false;
+    if (c.void || c.source || c.piece?.type === RELIC) return false;
     this.chain = 0;
     if (c.blocker) c.hp = 1;
     yield this.blast({ seeds: [[i, 0.05, c.piece ? Math.min(c.piece.type, PRISM) : EARTH, 'hammer']] });

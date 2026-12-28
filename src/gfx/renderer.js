@@ -20,6 +20,7 @@ export const TILES = {};
     lava1: ['lava', 0, 1, true], lava2: ['lava', 0, 2, true],
     rune1: ['rune', 0, 1, true], rune2: ['rune', 0, 2, true],
     ice1: ['ice', 0, 1, false], ice2: ['ice', 0, 2, false], ice3: ['ice', 0, 3, false],
+    spring_plant: ['spring', 0, 0, true], spring_puddle: ['spring', 0, 1, true], spring_ember: ['spring', 0, 2, true], seal1: ['seal', 0, 1, false], seal2: ['seal', 0, 2, false],
     hammer: ['hammer', 0, 0, false], medal0: ['medal', 0, 0, false], medal1: ['medal', 0, 1, false], medal2: ['medal', 0, 2, false], medal3: ['medal', 0, 3, false], medal4: ['medal', 0, 4, false],
     stone1: ['stone', 0, 1, false], stone2: ['stone', 0, 2, false], stone3: ['stone', 0, 3, false],
   });
@@ -63,11 +64,11 @@ export class Renderer {
     this.canvas = canvas;
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }));
     if (!gl) throw new Error('WebGL2 indisponível');
-    this.quality = 1; this.time = 0; this.frame = 0;
+    this.quality = 1; this.light = false; this.need = new Set(); this.time = 0; this.frame = 0;
     this.shakeX = 0; this.shakeY = 0;
     this.waves = []; this.fx = []; this.forms = [0, 0, 0, 0]; this.zoom = 0; this.edge = [1, 1, 1, 0];
     this.flash = [1, 1, 1, 0]; this.dim = 0; this.chroma = 0;
-    this.bg = { a: 0, b: 0, m: 0, scroll: 0 };
+    this.bg = { a: 0, b: 0, m: 0, na: 0, nb: 0, scroll: 0 }; // cenário e hora do dia, de → para
     this.init();
   }
 
@@ -102,7 +103,7 @@ export class Renderer {
     this.partTex = this.bakeParticles();
     this.puv = Array.from({ length: 32 }, (_, i) => { const x = i % 8, y = i >> 3, m = 0.5 / PCELL; return [(x + m) / 8, (y + m) / 4, (x + 1 - m) / 8, (y + 1 - m) / 4]; });
     this.trayTex = null;
-    this.drawTiles(0, true);
+    this.drawTiles(true);
   }
 
   // placa do cenário: carrega uma vez; até lá (ou se falhar) fica uma cor lisa
@@ -183,7 +184,8 @@ export class Renderer {
     this.canvas.width = cw; this.canvas.height = ch;
     [this.scene, this.vol, this.back, this.bgT, this.b1, this.b1t, this.b2, this.b2t].forEach((t) => this.free(t));
     this.scene = this.target(cw, ch, this.hdr);
-    this.vol = this.target(cw / 2, ch / 2, this.hdr); this.back = this.target(cw / 2, ch / 2);
+    const soft = this.light || this.quality < 0.85 ? 3 : 2; // volumes: ainda menores em aparelho lento
+    this.vol = this.target(cw / soft, ch / soft, this.hdr); this.back = this.target(cw / 2, ch / 2);
     const k = Math.min(dpr, 1300 / Math.max(w, h)) * Math.min(1, this.quality + 0.15);
     this.bgT = this.target(w * k, h * k); this.bgFresh = false;
     this.b1 = this.target(cw / 4, ch / 4); this.b1t = this.target(cw / 4, ch / 4);
@@ -197,11 +199,16 @@ export class Renderer {
 
   // Cada elemento é desenhado uma vez no atlas e reutilizado por todas as peças:
   // o custo da arte animada não depende da quantidade de peças em tela.
-  drawTiles(phase, all = false) {
+  drawTiles(all = false) {
     const gl = this.gl; gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlas.fb); gl.bindVertexArray(this.qvao);
-    NAMES.forEach((n, i) => {
-      const [sh, S, V, anim] = TILES[n];
-      if (!all && (!anim || i % 3 !== phase)) return;
+    // só o que está em tela é redesenhado, um pouco por quadro
+    let list = NAMES;
+    if (!all) {
+      const live = [...this.need].filter((n) => TILES[n][3]), k = Math.min(Math.ceil(live.length / 3), this.light || this.quality < 0.85 ? 3 : 4), at = this.turn ?? 0;
+      list = Array.from({ length: k }, (_, i) => live[(at + i) % live.length]); this.turn = live.length ? (at + k) % live.length : 0; this.need.clear();
+    }
+    list.forEach((n) => {
+      const [sh, S, V] = TILES[n], i = NAMES.indexOf(n);
       const u = this.use(this.tileP[/^\d/.test(n) ? sh + this.forms[+n[0]] : sh]);
       gl.viewport((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE);
       this.bindFx(u, null); gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
@@ -225,7 +232,7 @@ export class Renderer {
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = ((size - 1 - y) * size + x) * 4, d = (y * size + x) * 4, a = px[s + 3]; if (a) { for (let k = 0; k < 3; k++) im.data[d + k] = Math.min(255, (px[s + k] * 255) / a); im.data[d + 3] = a; } }
     g.putImageData(im, 0, 0); return c.toDataURL();
   }
-  setForms(f) { this.forms = f; this.drawTiles(0, true); }
+  setForms(f) { this.forms = f; this.drawTiles(true); }
 
   // Extrai um tile como imagem para usar na interface (HTML)
   // ícone de um ladrilho; com `over`, a segunda figura vai por cima, menor
@@ -279,11 +286,11 @@ export class Renderer {
 
   render(dt, fill) {
     const gl = this.gl; this.time += dt; this.frame++;
-    if (this.showBig) this.drawBig(); this.drawTiles(this.frame % 3);
+    if (this.showBig) this.drawBig(); this.drawTiles();
     // cenário (30 fps bastam)
     if (this.frame % 2 || !this.bgFresh) {
       this.to(this.bgT); const u = this.use(this.bgP); const b = this.bg;
-      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);
+      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.N, b.na + (b.nb - b.na) * Math.min(1, b.m)); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);
       const A = this.plate(b.a), B = this.plate(b.b); [['PA', A.c], ['PB', B.c], ['DA', A.d], ['DB', B.d]].forEach(([n, t], i) => { this.bind(t, 3 + i); gl.uniform1i(u[n], 3 + i); }); gl.activeTexture(gl.TEXTURE0); this.full(u); this.bgFresh = true;
     }
     this.to(this.scene); this.bind(this.bgT.tex); this.full(this.use(this.copyP));

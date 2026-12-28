@@ -9,6 +9,9 @@
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
     "tune": "node scripts/tune.js",
+    "curva": "node scripts/curva.js",
+    "fases": "node scripts/fases.js",
+    "desafios": "node scripts/desafios.js",
     "sons": "node scripts/sons.js"
   },
   "devDependencies": {
