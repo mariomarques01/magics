@@ -117,6 +117,10 @@ const S = {
   boom: (el) => { dip(0.2, 0.6); heat = Math.min(1, heat + 0.4); hit('boom', { vol: 0.95, vary: 0.8 }); element(el, 0.8); if (el < 4) hit('beam' + el, { vol: 0.4, at: 0.06, semi: -2 }); },
   prism: () => { dip(0.4, 0.8); heat = 1; hit('riser', { vol: 0.4 }); for (let i = 0; i < 10; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i), vol: 0.3, at: i * 0.055, pan: i % 2 ? 0.5 : -0.5 }); },
   fusion: (a, b) => { dip(0.15, 0.8); hit('riser', { vol: 0.25, semi: 7 }); element(a, 0.9); element(b, 0.9, 0.07); [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i), vol: 0.22, at: 0.04 })); },
+  // reações do chão vivo
+  burn: (n = 1) => { dip(0.3, 0.6); heat = 1; hit('fire0', { vol: 0.95, semi: -5 }); hit('beam0', { vol: 0.75, at: 0.04 }); hit('boom', { vol: 0.35 + Math.min(n, 12) * 0.03, at: 0.1 }); hit('sizzle', { vol: 0.4, at: 0.35 }); },
+  shock: (n = 1) => { dip(0.2, 0.7); heat = 1; hit('air1', { vol: 1 }); for (let i = 0; i < Math.min(3 + n / 2, 9); i++) hit('zap', { vol: 0.42, semi: i * 0.9 - 3, at: 0.05 + i * 0.055, pan: (i % 2) * 1.2 - 0.6 }); hit('boom', { vol: 0.5, at: 0.09 }); },
+  steam: (n = 1) => { dip(0.2, 0.7); heat = 1; hit('sizzle', { vol: 0.7, semi: -4 }); hit('boom', { vol: 0.95, at: 0.12 }); hit('puff', { vol: 0.7, at: 0.14, semi: -5 }); hit('water0', { vol: 0.5, at: 0.2 }); },
   zap: (k = 0) => hit('zap', { vol: 0.24, semi: (k % 8) * 0.8, pan: Math.random() - 0.5 }),
   create: () => { [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i + 2), vol: 0.26, at: i * 0.055, pan: i * 0.3 - 0.45 })); hit('riser', { vol: 0.13, semi: 12 }); },
   crackIce: () => hit('crackIce', { vol: 0.32, vary: 1.5 }), crackStone: () => hit('crackStone', { vol: 0.38, vary: 1.5 }), sizzle: () => hit('sizzle', { vol: 0.28, vary: 1 }), puff: () => hit('puff', { vol: 0.32, vary: 1 }),

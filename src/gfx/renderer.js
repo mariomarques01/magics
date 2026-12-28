@@ -16,6 +16,7 @@ export const TILES = {};
   });
   Object.assign(TILES, {
     prism: ['prism', 0, 0, true], relic: ['relic', 0, 0, true], fog: ['fog', 0, 0, true],
+    plant: ['plant', 0, 0, true], puddle: ['puddle', 0, 0, true], ember: ['ember', 0, 0, true],
     lava1: ['lava', 0, 1, true], lava2: ['lava', 0, 2, true],
     rune1: ['rune', 0, 1, true], rune2: ['rune', 0, 2, true],
     ice1: ['ice', 0, 1, false], ice2: ['ice', 0, 2, false], ice3: ['ice', 0, 3, false],
@@ -173,7 +174,13 @@ export class Renderer {
   setForms(f) { this.forms = f; this.drawTiles(0, true); }
 
   // Extrai um tile como imagem para usar na interface (HTML)
-  icon(name) {
+  // ícone de um ladrilho; com `over`, a segunda figura vai por cima, menor
+  icon(name, over) {
+    const c = this.tileCanvas(name);
+    if (over) c.getContext('2d').drawImage(this.tileCanvas(over), TILE * 0.14, TILE * 0.1, TILE * 0.72, TILE * 0.72);
+    return c.toDataURL();
+  }
+  tileCanvas(name) {
     const gl = this.gl, i = NAMES.indexOf(name), px = new Uint8ClampedArray(TILE * TILE * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlas.fb);
     gl.readPixels((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -184,7 +191,7 @@ export class Renderer {
       im.data[d + 3] = a;
     }
     g.putImageData(im, 0, 0);
-    return c.toDataURL();
+    return c;
   }
 
   wave(x, y, strength = 26, speed = 620, dur = 0.7) { if (this.waves.length < 8) this.waves.push({ x, y, s: strength, v: speed, t: 0, dur }); }

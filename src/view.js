@@ -20,7 +20,7 @@ export class BoardView {
 
   attach(board, tint) {
     this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = -1; this.hint = null; this.clock = 0;
-    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1 }));
+    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
       const s = this.sprite(c.piece, i); s.scale = 0;
@@ -164,6 +164,16 @@ export class BoardView {
         if (d.weak && !d.hp) fx.ring(X(d.i), Y(d.i), COLORS[d.el], cs * 0.5, cs * 2.2, 0.4);
       });
     }
+    for (const g of ev.ground) this.setGround(g);
+    for (const x of ev.reactions) {
+      const [ax, ay] = [X(x.at), Y(x.at)];
+      this.at(x.t, () => { this.onReaction?.(x.kind, ax, ay); play(x.kind, x.cells.length); fx.reaction(x.kind, ax, ay, cs); });
+      x.cells.forEach((q, k) => { // cada raio parte da casa já atingida mais próxima
+        const [qx, qy] = this.board.xy(q.i); let from = null, best = 1e9;
+        for (const o of x.cells.slice(0, k)) { const [a, b] = this.board.xy(o.i), d = Math.hypot(a - qx, b - qy); if (d < best) { best = d; from = [X(o.i), Y(o.i)]; } }
+        until(q.t + 0.42); this.at(q.t, () => { fx.reactCell(x.kind, X(q.i), Y(q.i), cs, from); this.onCollect?.(x.kind, X(q.i), Y(q.i), COLORS[{ burn: 0, shock: 3, steam: 1 }[x.kind]]); if (k % 3 === 1) play(x.kind === 'shock' ? 'zap' : x.kind === 'burn' ? 'sizzle' : 'puff', k); });
+      });
+    }
     for (const r of ev.runes) this.at(r.t + 0.08, () => { this.cells[r.i].rune = r.left; play('rune'); fx.rune(X(r.i), Y(r.i), cs); });
     for (const c of ev.created) this.at(0.17, () => {
       const s = this.sprite(c.piece, c.i); until(0);
@@ -173,6 +183,16 @@ export class BoardView {
     if (ev.created.length) until(0.42);
     await this.wait(end + 0.03);
   }
+
+  setGround({ i, to, t }) {
+    const c = this.cells[i];
+    this.at(t, () => {
+      const id = (c.soilId = (c.soilId ?? 0) + 1), [x, y] = this.board.xy(i); this.fx.soil(to, this.px(x), this.py(y), this.cs);
+      if (to) { c.ground = to; this.tween(0.32, (k) => { if (c.soilId === id) c.soil = ease.back(k); }); }
+      else this.tween(0.3, (k) => { if (c.soilId !== id) return; c.soil = 1 - k; if (k === 1) c.ground = null; });
+    });
+  }
+  async do_ground({ changes }) { changes.forEach((g) => this.setGround(g)); await this.wait(0.2); }
 
   async do_fall({ paths, ticks }) {
     const T = timeFor(ticks); let landed = 0;
@@ -244,7 +264,12 @@ export class BoardView {
   draw(S) {
     if (!this.board) return;
     const { uv } = this.r, cs = this.cs, T = this.r.time, B = this.board, ap = clamp(this.tray);
-    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * 1.05, cs * 1.05, uv['rune' + c.rune], ap, ap, ap, ap); } });
+    this.cells.forEach((c, i) => {
+      if (!c.ground) return;
+      const [x, y] = B.xy(i), d = cs * 1.12 * Math.max(0, c.soil), a = ap * clamp(c.soil), v = a * (c.ground === 'plant' ? 0.8 : 0.66); S.add(this.px(x), this.py(y), d, d, uv[c.ground], v, v, v, a); // mais escuro que as peças
+      if (c.ground === 'ember' && Math.random() < 0.012 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.8, y: this.py(y), vy: -cs, k: 14, swirl: 2, c: [1, 0.7, 0.3], c1: [1, 0.15, 0], s0: cs * 0.09, life: 1, glow: true });
+    });
+    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * (c.ground ? 0.84 : 1.05), cs * (c.ground ? 0.84 : 1.05), uv['rune' + c.rune], ap, ap, ap, ap); } });
     if (this.selected >= 0) { const [x, y] = B.xy(this.selected), k = 1.5 + 0.08 * Math.sin(T * 8); this.fx.emit({ x: this.px(x), y: this.py(y), k: 9, c: [1, 0.95, 0.6], s0: cs * k, s1: cs * k, life: 0.03, glow: true, a: 0.8 }); }
     const list = [...this.sprites.values()].sort((a, b) => a.z - b.z);
     for (const s of list) {

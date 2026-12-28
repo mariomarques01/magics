@@ -17,6 +17,16 @@ Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água a
 
 Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. As regras não mudam.
 
+### Tabuleiro vivo (primeiro mundo)
+
+A combinação que o jogador faz deixa marca no chão: Terra planta, Água faz poça, Fogo deixa brasa.
+
+- Fogo na planta: incêndio na mancha inteira, que vira brasa.
+- Ar na poça: descarga em todas as poças do tabuleiro.
+- Água na brasa: explosão de vapor, que atinge também as casas em volta.
+
+Água e Ar alastram plantas; o Ar alastra brasas. A cada turno uma planta cresce e as brasas esfriam.
+
 ## Desenvolvimento
 
 ```

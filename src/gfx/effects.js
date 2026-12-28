@@ -35,7 +35,38 @@ export class Effects {
   warm() {
     const f = { x: -200, y: -200, w: 2, h: 2, dur: 0.05, rot: 0, e0: 1, e1: 1, color: [1, 1, 1] };
     for (let e = 0; e < 4; e++) { this.r.addFx({ ...f, kind: 'burst', el: 10 + e * 3 + this.forms[e] }); this.r.addFx({ ...f, kind: 'beam', el: e }); }
+    for (const el of [10, 13, 20]) this.r.addFx({ ...f, kind: 'burst', el }); // reações do chão
     this.r.addFx({ ...f, kind: 'beam', el: 4 }); this.r.addFx({ ...f, kind: 'burst', el: 4 }); this.r.addFx({ ...f, kind: 'bolt' });
+  }
+  // ---- reações do chão vivo: figura na origem e efeito em cada casa atingida
+  reaction(kind, x, y, s) {
+    const f = { burn: [10, 0, 4.4], shock: [20, 3, 5], steam: [13, 1, 4.2] }[kind];
+    this.r.addFx({ kind: 'burst', el: f[0], x, y: y - s * 0.6, w: f[2] * s, h: f[2] * s, dur: 1.15, e0: 1, color: COLORS[f[1]] });
+    this.r.wave(x, y, kind === 'steam' ? 20 : 11, 560, 0.8); this.shake(kind === 'steam' ? 12 : 8); this.punch(0.025); this.aura(COLORS[f[1]], 0.6);
+  }
+  reactCell(kind, x, y, s, from) {
+    if (kind === 'burn') {
+      this.glow(x, y, [1, 0.45, 0.08], 2 * s, 0.45, 0.6);
+      this.many(9, () => ({ x: x + R(-0.45, 0.45) * s, y: y + R(0, 0.45) * s, vx: R(-0.5, 0.5) * s, vy: R(-5, -2) * s, drag: 1.4, k: PT.flame, c: [1, 0.72, 0.2], c1: [0.95, 0.1, 0], s0: R(0.6, 1.1) * s, s1: 0.1 * s, life: R(0.4, 0.8), glow: true, a: 0.5, delay: R(0, 0.12) }));
+      this.many(6, () => ({ x, y, vx: R(-2.5, 2.5) * s, vy: R(-6, -2) * s, g: -1 * s, drag: 1.2, k: PT.dot, c: [1, 0.8, 0.35], c1: [1, 0.2, 0], s0: R(0.06, 0.13) * s, s1: 0, life: R(0.7, 1.4), glow: true, swirl: R(-3, 3) }));
+      this.many(3, () => ({ x: x + R(-0.4, 0.4) * s, y, vx: R(-1, 1) * s, vy: R(-3, -1.5) * s, k: PT.leaf, c: [0.35, 0.3, 0.08], c1: [1, 0.3, 0], s0: 0.3 * s, s1: 0.1 * s, life: R(0.6, 1), rot: R(0, 6), vr: R(-6, 6) }));
+    } else if (kind === 'shock') {
+      if (from) this.bolt(from[0], from[1], x, y, s * 1.1, [0.7, 0.75, 1]);
+      this.glow(x, y, [0.6, 0.75, 1], 2.2 * s, 0.3, 0.85); this.ring(x, y, [0.6, 0.9, 1], 0.3 * s, 1.6 * s, 0.35, 0.8);
+      for (let i = 0; i < 2; i++) { const a = R(0, 6.28); this.bolt(x, y, x + Math.cos(a) * 0.8 * s, y + Math.sin(a) * 0.8 * s, s * 0.6, [0.85, 0.75, 1]); }
+      this.many(8, () => ({ x: x + R(-0.4, 0.4) * s, y, vx: R(-3, 3) * s, vy: R(-6, -2) * s, g: 14 * s, k: PT.drop, align: true, c: pick(PAL[1]), s0: R(0.12, 0.28) * s, life: R(0.4, 0.7) }));
+    } else {
+      this.glow(x, y, [0.95, 0.85, 0.7], 2.2 * s, 0.3, 0.6);
+      this.many(8, () => { const a = R(0, 6.28), v = R(1.5, 5.5) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.6 * s, drag: 1.9, k: PT.smoke, c: [0.94, 0.97, 1], s0: 0.7 * s, s1: R(1.7, 2.6) * s, life: R(0.6, 1.1), a: 0.5, rot: R(0, 6), vr: R(-1.5, 1.5) }; });
+      this.many(7, () => { const a = R(0, 6.28), v = R(4, 9) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.4, k: PT.spark, align: true, c: [1, 1, 1], c1: [0.5, 0.8, 1], s0: R(0.4, 0.8) * s, life: R(0.3, 0.5), glow: true }; });
+    }
+  }
+  // o chão mudou: brota, molha, acende ou esfria
+  soil(to, x, y, s) {
+    if (to === 'plant') this.many(5, () => ({ x: x + R(-0.4, 0.4) * s, y: y + 0.3 * s, vx: R(-1.2, 1.2) * s, vy: R(-3, -1) * s, g: 2.5 * s, k: PT.leaf, c: pick([[0.4, 0.85, 0.2], [0.75, 1, 0.35], [1, 0.7, 0.85]]), s0: R(0.15, 0.3) * s, life: R(0.5, 0.9), rot: R(0, 6), vr: R(-5, 5) }));
+    else if (to === 'puddle') this.ring(x, y, [0.5, 0.9, 1], 0.2 * s, 1.5 * s, 0.45, 0.6);
+    else if (to === 'ember') this.many(5, () => ({ x: x + R(-0.4, 0.4) * s, y, vy: R(-2.5, -0.8) * s, k: PT.dot, c: [1, 0.7, 0.25], c1: [1, 0.15, 0], s0: 0.12 * s, s1: 0, life: R(0.5, 1), glow: true, swirl: 3 }));
+    else this.many(2, () => ({ x, y, vy: -1.2 * s, k: PT.smoke, c: [0.35, 0.3, 0.32], s0: 0.4 * s, s1: s, life: 0.7, a: 0.3 }));
   }
   // energia correndo pelas peças combinadas
   streak(el, x, y, dx, dy, s, n = 1) {

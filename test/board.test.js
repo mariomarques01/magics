@@ -56,6 +56,48 @@ test('névoa protege a peça uma vez e relíquia não é destruída', () => {
   assert.equal(at(b, 1, 0).piece.type, RELIC);
 });
 
+const alive = (rows, ground, seed) => { const b = board(rows, seed); b.living = true; for (const [x, y, g] of ground) { at(b, x, y).ground = g; at(b, x, y).life = 9; } return b; };
+const first = (b, a, z) => { const it = b.play(a, z); it.next(); return it.next().value; };
+
+test('chão vivo: a jogada semeia, e só fora do mundo vivo nada muda', () => {
+  let b = alive(['EEWE', 'WAEA', 'AWAW', 'WAWA'], []);
+  let ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.ok(ev.ground.length >= 3 && ev.ground.every((g) => g.to === 'plant'));
+  b = board(['EEWE', 'WAEA', 'AWAW', 'WAWA']);
+  ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.equal(ev.ground.length + ev.reactions.length, 0);
+});
+
+test('incêndio queima a mancha ligada, quebra pedra vizinha e deixa brasas', () => {
+  const b = alive(['FFWA', 'WAFA', 'AWEW', 'WAEa'], [[1, 0, 'plant'], [1, 1, 'plant'], [1, 2, 'plant'], [2, 2, 'plant'], [2, 3, 'plant'], [0, 3, 'plant']]);
+  const ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.equal(ev.reactions[0].kind, 'burn');
+  assert.equal(ev.reactions[0].cells.length, 5); // a planta solta em (0,3) não queima
+  assert.equal(at(b, 0, 3).ground, 'plant');
+  assert.equal(at(b, 2, 3).ground, 'ember');
+  assert.ok(ev.damage.some((d) => d.kind === 'stone'));
+  assert.equal(b.count.burn, 5);
+});
+
+test('descarga atinge todas as poças e vapor atinge a vizinhança', () => {
+  let b = alive(['AAWE', 'WEAE', 'EWEW', 'WEWE'], [[0, 0, 'puddle'], [3, 3, 'puddle']]);
+  let ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.equal(ev.reactions[0].kind, 'shock');
+  assert.ok(ev.clears.some((c) => c.i === b.idx(3, 3)));
+  assert.equal(at(b, 3, 3).ground, null);
+
+  b = alive(['WWAE', 'AEWE', 'EAEA', 'AEAE'], [[0, 0, 'ember']]);
+  ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.equal(ev.reactions[0].kind, 'steam');
+  assert.ok(ev.clears.some((c) => c.i === b.idx(1, 1)));
+});
+
+test('brasa recém-criada não vira vapor na mesma explosão', () => {
+  const b = alive(['FFWA', 'WWFW', 'AEAE', 'EAEA'], [[0, 0, 'plant'], [0, 1, 'plant']]);
+  const ev = first(b, b.idx(2, 0), b.idx(2, 1));
+  assert.deepEqual(ev.reactions.map((r) => r.kind), ['burn']);
+});
+
 test('prisma + prisma limpa o tabuleiro', () => {
   const b = board(['EAEA', 'AEAE', 'EAEA', 'AEAE']);
   at(b, 0, 0).piece = b.make(PRISM); at(b, 1, 0).piece = b.make(PRISM);

@@ -215,6 +215,16 @@ void main(){ float d=box(p,vec2(.93),.12); float r=length(p),a=atan(p.y,p.x); fl
   g=max(g,smoothstep(.05,.02,abs(r-.58))*step(.5,fract(a/6.2832*12.))); if(V>1.5) g=max(g,smoothstep(.04,.01,abs(max(abs(p.x)*.866+p.y*.5,-p.y)-.32)));
   c+=vec3(1.,.8,.3)*g*pu*.8; o=pm(c,smoothstep(.02,-.02,d)*.92); }`;
 
+// ---------- chão vivo ----------
+const PLANT = SIMPLE + `
+void main(){ float d=box(p,vec2(.9),.3)+.1*(noise(p*5.)-.5); vec3 c=mix(vec3(.05,.24,.05),vec3(.2,.5,.09),fbm(p*4.)); float a=smoothstep(.03,-.05,d); o=pm(c,a*.95);
+  for(int j=0;j<7;j++){ float k=float(j); float y0=.8-k*.27; for(int i=-1;i<=1;i++){ float gx=floor(p.x*5.+k*.5)+float(i); vec2 h=hash2(vec2(gx,k+3.)); float x0=(gx+.5-k*.5+(h.x-.5)*.6)/5.; if(abs(x0)>.88) continue; float H=.3+.2*h.y; float u=(p.y-y0+.12)/H; if(u<0.||u>1.) continue; float sw=(.07*sin(T*1.7+x0*3.+k)+(h.x-.5)*.22)*u*u; float w=.055*(1.-u); float m=smoothstep(.018,-.008,abs(p.x-x0-sw)-w); vec3 g=mix(vec3(.08,.36,.05),vec3(.62,.93,.2),u*.8+h.y*.25)*(p.x-x0-sw>0.?.82:1.08); o=over(pm(g,m),o); } }
+  for(int i=0;i<4;i++){ float k=float(i); vec2 f=vec2(i%2==0?-.74:.74,i<2?.7:-.72)+.07*vec2(sin(k*5.),cos(k*3.)); vec2 v=p-f; float r=length(v),an=atan(v.y,v.x); float s=.1+.035*cos(an*5.+k); vec3 fc=i%2==0?vec3(1.,.95,.98):vec3(1.,.62,.8); o=over(pm(fc,smoothstep(.02,-.01,r-s)),o); o=over(pm(vec3(1.,.8,.2),smoothstep(.055,.035,r)),o); } }`;
+const PUDDLE = SIMPLE + `
+void main(){ float d=box(p,vec2(.9),.36)+.12*(noise(p*2.6+3.)-.5); vec4 v=voro(p*2.6+.2*sin(T*.7+p.yx*3.),T*.9); float ca=smoothstep(.16,.0,v.x); vec3 c=mix(vec3(.02,.2,.62),vec3(.1,.62,.98),smoothstep(-.7,.0,d)); c+=vec3(.5,.9,1.)*ca*.55; float r=length(p-vec2(.25,-.2)); float rp=smoothstep(.05,.0,abs(r-fract(T*.45)*1.1))*(1.-fract(T*.45)); c+=vec3(.6,.9,1.)*rp*.5; c=mix(c,vec3(.75,.97,1.),smoothstep(-.1,-.03,d)*.75); c+=vec3(.9)*smoothstep(.09,.0,length((p-vec2(-.6,.66))*vec2(.55,1.4))); o=pm(c,smoothstep(.02,-.03,d)*.93); }`;
+const EMBER = SIMPLE + `
+void main(){ float d=box(p,vec2(.9),.3)+.12*(noise(p*4.)-.5); vec4 v=voro(p*2.5+7.,.6); float pu=.6+.4*sin(T*2.6+hash(v.zw)*6.28); float n=fbm(p*5.+vec2(0.,-T*.7)); vec3 c=mix(vec3(.09,.05,.06),vec3(.27,.14,.12),noise(p*9.))*(.5+smoothstep(.05,.35,v.x)); float hot=smoothstep(.24,.02,v.x); c+=vec3(1.,.28,.03)*hot*(.8+.6*n); c=mix(c,vec3(1.,.85,.35),smoothstep(.1,.0,v.x)*(.45+.55*n)); c+=vec3(1.,.25,.03)*pu*smoothstep(.55,.95,hash(v.zw+4.))*.85; float a=smoothstep(.02,-.05,d); o=pm(c,a*.97); float gl=smoothstep(.12,-.1,d)*(1.-a); o+=vec4(1.,.35,.05,.4)*gl*.5; }`;
+
 // ---------- formas evoluídas ----------
 const SUN = PIECE_HEAD(0) + `
 float sd(vec2 p){ float r=length(p),a=atan(p.y,p.x); float k=.5+.5*cos(a*10.+T*.9+V*6.+1.1*sin(r*8.-T*4.)); return (r-.5-.24*pow(k,1.7))*.8; }
@@ -298,7 +308,7 @@ float sd(vec2 p){ vec2 q=L(p); float y=(q.y+.52)/1.34; float w=.36*pow(clamp(y,0
 vec3 shade(vec2 p,vec3 n,float d){ vec2 q=L(p); float s=.5+.5*sin((q.y-abs(q.x)*.75)*48.); float y=clamp((q.y+.55)/1.35,0.,1.); vec3 c=mix(vec3(1.,.99,1.),vec3(.6,.47,.98),smoothstep(.45,1.,y+abs(q.x)*.5)); c=mix(c,vec3(.74,.67,1.),s*.4); c*=q.x>0.?.88:1.04;
   c=mix(c,vec3(1.,.93,.75),smoothstep(.04,.015,abs(q.x))); c=mix(c,vec3(.32,.2,.68),smoothstep(-.055,-.0,d)*.8); float sh=smoothstep(.12,.0,abs(q.y-mod(T*.8+V*3.,3.)+1.)); return c+sh*.35; }` + PIECE_MAIN(1.0);
 
-export const TILE_FS = Object.fromEntries(Object.entries({ fire0: FIRE, water0: WATER, earth0: EARTH, air0: AIR, fire1: SUN, water1: SNOW, earth1: EMERALD, air1: STORM, fire2: RUBY, water2: TIDE, earth2: LEAF, air2: PLUME, prism: PRISM, relic: RELIC, ice: ICE, stone: STONE, lava: LAVA, fog: FOG, rune: RUNE })
+export const TILE_FS = Object.fromEntries(Object.entries({ fire0: FIRE, water0: WATER, earth0: EARTH, air0: AIR, fire1: SUN, water1: SNOW, earth1: EMERALD, air1: STORM, fire2: RUBY, water2: TIDE, earth2: LEAF, air2: PLUME, prism: PRISM, relic: RELIC, ice: ICE, stone: STONE, lava: LAVA, fog: FOG, rune: RUNE, plant: PLANT, puddle: PUDDLE, ember: EMBER })
   .map(([k, v]) => [k, HEAD + LIB + v]));
 
 // ---------------------------------------------------------------- CENÁRIOS
@@ -393,7 +403,8 @@ export const BOLT_FS = HEAD + LIB + `
 in vec2 p; out vec4 o; uniform float T,t,seed; uniform vec2 E; uniform vec3 C; // E.x: comprimento/altura
 void main(){ float x=(p.x*.5+.5)*E.x; float pin=smoothstep(0.,.12,p.x*.5+.5)*smoothstep(1.,.9,p.x*.5+.5); float k=floor(T*24.);
   float g=0.; for(int i=0;i<2;i++){ float s=seed+float(i)*7.+k; float y=((noise(vec2(x*1.4,s))-.5)*1.1+(noise(vec2(x*4.,s))-.5)*.45)*pin; g+=(i==0?.055:.022)/(abs(p.y-y)+.02); }
-  float head=smoothstep(t*5.,t*5.-.2,p.x*.5+.5); float f=head*(1.-smoothstep(.55,1.,t))*smoothstep(1.,.5,abs(p.y)); g=min(g,2.6)*f; vec3 c=C*g*.75+vec3(1)*smoothstep(1.,2.4,g); float a=clamp(g*.5,0.,1.); o=vec4(c,a); }`;
+  float head=smoothstep(t*5.,t*5.-.2,p.x*.5+.5); float f=head*(1.-smoothstep(.55,1.,t))*smoothstep(1.,.5,abs(p.y))*smoothstep(0.,.35,x)*smoothstep(0.,.35,E.x-x); // sem corte nas pontas
+  g=min(g,2.6)*f; vec3 c=C*g*.75+vec3(1)*smoothstep(1.,2.4,g); float a=clamp(g*.5,0.,1.); o=vec4(c,a); }`;
 
 // ---------------------------------------------------------------- LOTES E PÓS
 export const BATCH_VS = HEAD + `

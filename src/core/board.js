@@ -7,6 +7,13 @@ export const ELEMENTS = ['fire', 'water', 'earth', 'air'];
 // Cada obstáculo tem um elemento que causa dano dobrado nele.
 export const WEAKNESS = { ice: FIRE, lava: WATER, stone: EARTH, fog: AIR };
 
+// Tabuleiro vivo: o que cada elemento deixa no chão e o que o faz reagir.
+//   planta + Fogo = incêndio (deixa brasas) · poça + Ar = descarga (em todas as poças)
+//   brasa + Água = explosão de vapor (atinge também as casas em volta)
+export const GROUND = { [FIRE]: 'ember', [WATER]: 'puddle', [EARTH]: 'plant' };
+export const REACTION = { plant: { el: FIRE, kind: 'burn' }, puddle: { el: AIR, kind: 'shock' }, ember: { el: WATER, kind: 'steam' } };
+const EMBER_TURNS = 4;
+
 const LINE_STEP = 0.035; // atraso por célula conforme o raio avança (s)
 
 export function mulberry(seed) {
@@ -19,6 +26,7 @@ export function mulberry(seed) {
   };
 }
 
+const SOIL = { p: 'plant', w: 'puddle', e: 'ember' };
 let nextId = 1;
 const isElement = (p) => !!p && p.type <= AIR;
 
@@ -30,12 +38,13 @@ export class Board {
     this.moves = level.moves;
     this.score = 0;
     this.chain = 0;
-    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0 };
+    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0, plant: 0, burn: 0, shock: 0, steam: 0 };
+    this.living = !!level.living;
     this.cells = [];
     const initial = { ...this.count };
     for (const row of level.map) {
       for (const ch of row) {
-        const c = { void: false, piece: null, blocker: null, hp: 0, fog: false, rune: 0 };
+        const c = { void: false, piece: null, blocker: null, hp: 0, fog: false, rune: 0, ground: null, life: 0 };
         if (ch === '#') c.void = true;
         else if ('123'.includes(ch)) { c.blocker = 'ice'; c.hp = +ch; initial.ice++; }
         else if ('abc'.includes(ch)) { c.blocker = 'stone'; c.hp = 'abc'.indexOf(ch) + 1; initial.stone++; }
@@ -45,6 +54,7 @@ export class Board {
           if (ch === 'r' || ch === 'F') c.rune = 1;
           if (ch === 'R') c.rune = 2;
           if (c.rune) initial.rune++;
+          if (ch in SOIL) { c.ground = SOIL[ch]; c.life = Infinity; }
           if (ch === 'o') { c.piece = this.make(RELIC); initial.relic++; }
         }
         this.cells.push(c);
@@ -165,7 +175,8 @@ export class Board {
   // ---------- explosões ----------
   // Processa acertos em ordem cronológica; cada especial atingido agenda novos acertos.
   blast({ groups = [], seeds = null, swap = null }) {
-    const ev = { k: 'blast', chain: this.chain, clears: [], fx: [], damage: [], runes: [], converts: [], created: [], popups: [] };
+    const ev = { k: 'blast', chain: this.chain, clears: [], fx: [], damage: [], runes: [], converts: [], created: [], popups: [], ground: [], reactions: [] };
+    const sow = this.living && this.sow; this.sow = false; // só a jogada do jogador semeia o chão
     const queue = [];
     const hurt = new Set();
     const shielded = new Set();
@@ -192,7 +203,39 @@ export class Board {
       this.score += 100;
       ev.damage.push({ i, kind, hp: c.hp, t, el, weak: WEAKNESS[kind] === el });
     };
-    const remove = (i, t, el) => {
+    const settled = new Set(); // chão que mudou nesta explosão só volta a reagir na próxima
+    const setGround = (i, to, t) => {
+      const c = this.cells[i]; settled.add(i); c.ground = to; c.life = to === 'ember' ? EMBER_TURNS : 0;
+      if (to === 'plant') this.count.plant++;
+      ev.ground.push({ i, to, t });
+    };
+    const react = (i, t) => {
+      const kind = this.cells[i].ground, { el, kind: name } = REACTION[kind], src = 'r' + i + '@' + t;
+      const cells = this.patch(i, kind === 'puddle').map((q) => ({ i: q.i, t: t + 0.12 + q.d * 0.07 }));
+      ev.reactions.push({ kind: name, el, at: i, t, cells });
+      this.count[name] += cells.length; this.score += 60 * cells.length;
+      for (const q of cells) {
+        setGround(q.i, name === 'burn' ? 'ember' : null, q.t);
+        push(q.i, q.t, el, src);
+        const [x, y] = this.xy(q.i);
+        if (name === 'steam') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) push(this.idx(x + dx, y + dy), q.t + 0.06, el, src);
+        else for (const n of this.neighbors(q.i)) if (this.cells[n].blocker) push(n, q.t + 0.06, el, src);
+      }
+    };
+    const spread = (i, t, max) => {
+      const kind = this.cells[i].ground, free = this.neighbors(i).filter((n) => this.bare(n));
+      for (const n of free.slice(0, max)) setGround(n, kind, t + 0.12);
+    };
+    // elemento `el` tocou o chão da casa
+    const touch = (i, t, el, own) => {
+      if (settled.has(i)) return;
+      const g = this.cells[i].ground;
+      if (g && REACTION[g].el === el) react(i, t);
+      else if (g === 'plant' && (el === WATER || el === AIR) && own) spread(i, t, 2);
+      else if (g === 'ember' && el === AIR && own) spread(i, t, 2);
+      else if (own && sow && GROUND[el] && GROUND[el] !== g) setGround(i, GROUND[el], t + 0.1);
+    };
+    const remove = (i, t, el, src) => {
       const c = this.cells[i], p = c.piece;
       c.piece = null;
       if (isElement(p)) this.count[ELEMENTS[p.type]]++;
@@ -204,6 +247,7 @@ export class Board {
         if (!c.rune) this.count.rune++;
         ev.runes.push({ i, left: c.rune, t });
       }
+      if (this.living) touch(i, t, el, src?.[0] === 'g');
       return p;
     };
     const line = (i, dir, t, el) => {
@@ -305,7 +349,7 @@ export class Board {
       if (c.blocker) { damage(i, t, el, src); continue; }
       if (c.fog) { clearFog(i, t, el); continue; }
       if (shielded.has(i) || !c.piece || c.piece.type === RELIC) continue;
-      const p = remove(i, t, el);
+      const p = remove(i, t, el, src);
       if (p.special || p.type === PRISM) trigger(i, p, t);
     }
 
@@ -317,6 +361,26 @@ export class Board {
     }
     this.lastDir = null; this.lastSwap = null;
     return ev;
+  }
+
+  // ---------- chão vivo ----------
+  bare(i) { const c = this.cells[i]; return !c.void && !c.blocker && !c.ground; }
+  // mancha ligada à casa i, com a distância d; all: todas as manchas do mesmo tipo
+  patch(i, all = false) {
+    const kind = this.cells[i].ground, seen = new Map([[i, 0]]), q = [i];
+    while (q.length) { const a = q.shift(); for (const n of this.neighbors(a)) if (!seen.has(n) && this.cells[n].ground === kind) { seen.set(n, seen.get(a) + 1); q.push(n); } }
+    if (all) { const [x, y] = this.xy(i); this.cells.forEach((c, j) => { if (c.ground === kind && !seen.has(j)) { const [a, b] = this.xy(j); seen.set(j, Math.abs(a - x) + Math.abs(b - y)); } }); }
+    return [...seen].map(([j, d]) => ({ i: j, d }));
+  }
+  // fim do turno: brasas esfriam e uma planta se alastra
+  live() {
+    const changes = [], plants = [];
+    this.cells.forEach((c, i) => {
+      if (c.ground === 'ember' && --c.life <= 0) { c.ground = null; changes.push({ i, to: null, t: 0 }); }
+      if (c.ground === 'plant') for (const n of this.neighbors(i)) if (this.bare(n)) plants.push(n);
+    });
+    if (plants.length) { const n = plants[Math.floor(this.rng() * plants.length)]; this.cells[n].ground = 'plant'; this.count.plant++; changes.push({ i: n, to: 'plant', t: 0 }); }
+    return changes;
   }
 
   // ---------- gravidade ----------
@@ -425,6 +489,7 @@ export class Board {
     if (!free) this.moves--;
     this.chain = 0; this.lavaHit = false;
     yield { k: 'swap', a, b, ok: true };
+    this.sow = true;
     this.lastSwap = [b, a];
     this.lastDir = Math.abs(a - b) === 1 ? 'h' : 'v';
     if (combo) {
@@ -453,6 +518,7 @@ export class Board {
 
   *endTurn(free) {
     if (this.won()) return;
+    if (!free && this.living) { const changes = this.live(); if (changes.length) yield { k: 'ground', changes }; if (this.won()) return; }
     if (!free && !this.lavaHit) {
       const opts = [];
       this.cells.forEach((c, i) => {
@@ -462,7 +528,7 @@ export class Board {
       if (opts.length) {
         const [from, to] = opts[Math.floor(this.rng() * opts.length)];
         const c = this.cells[to], piece = c.piece;
-        c.piece = null; c.blocker = 'lava'; c.hp = 2;
+        c.piece = null; c.blocker = 'lava'; c.hp = 2; c.ground = null;
         yield { k: 'lava', from, to, piece };
       }
     }

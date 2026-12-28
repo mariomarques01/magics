@@ -1,14 +1,17 @@
 // Calibra jogadas e pontuações de estrelas simulando partidas.
 //   npm run tune            -> mostra a taxa de vitória atual
+//   npm run tune -- --ate=8 -> só as 8 primeiras fases
 //   npm run tune -- --write -> regrava src/core/levels.js
 import fs from 'node:fs';
 import { LEVELS } from '../src/core/levels.js';
 import { autoplay } from '../src/core/bot.js';
 
+const upto = +(process.argv.find((a) => a.startsWith('--ate='))?.slice(6) ?? 99); // --ate=8: só as 8 primeiras
 const N = 60, write = process.argv.includes('--write');
 const q = (a, f) => a[Math.min(a.length - 1, Math.floor(a.length * f))];
 const round = (v) => Math.round(v / 500) * 500;
 const out = LEVELS.map((lv, n) => {
+  if (n >= upto) return lv;
   // jogador imperfeito: 55% das jogadas são boas, o resto é aleatório
   let moves = lv.moves;
   if (write) {

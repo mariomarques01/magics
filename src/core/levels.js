@@ -1,6 +1,7 @@
 // Legenda dos mapas:
 //  .  peça comum        #  vazio             o  relíquia
 //  1-3 gelo (camadas)   a-c pedra (camadas)  l  lava (se espalha)
+//  p  planta   w  poça   e  brasa      (chão do tabuleiro vivo)
 //  f  peça na névoa     r/R runa (1/2 camadas)   F  névoa sobre runa
 import { FIRE, WATER, EARTH, AIR } from './board.js';
 
@@ -13,9 +14,11 @@ export const WORLDS = [
 export const PER_WORLD = 8;
 
 const L = (moves, goals, stars, map, tip) => ({ moves, goals, stars, map: map.trim().split(/\s+/), tip });
+// fases do tabuleiro vivo: o chão reage; `learn` apresenta uma reação na abertura
+const V = (learn, lv) => ({ ...lv, living: true, learn });
 
 export const LEVELS = [
-  L(15, [['earth', 18]], [3000, 8000, 10000], `
+  V('plant', L(15, [['earth', 18]], [4000, 11000, 13000], `
     ........
     ........
     ........
@@ -23,70 +26,70 @@ export const LEVELS = [
     ........
     ........
     ........
-    ........`, 'Arraste uma peça para trocar de lugar com a vizinha e junte 3 elementos iguais.'),
-  L(15, [['fire', 20], ['water', 20]], [1500, 8000, 10500], `
+    ........`, 'Arraste uma peça para trocar de lugar com a vizinha e junte 3 iguais. A Terra deixa plantas no chão!')),
+  V('burn', L(24, [['burn', 32]], [9000, 20000, 24500], `
     ##....##
     #......#
-    ........
-    ........
-    ........
-    ........
+    ...pp...
+    ..pppp..
+    ..pppp..
+    ...pp...
     #......#
-    ##....##`, 'Junte 4 em linha para criar um elemento que varre a linha ou a coluna inteira.'),
-  L(15, [['rune']], [3500, 10000, 12000], `
+    ##....##`, 'Junte Fogo em cima das plantas e o mato inteiro pega fogo.')),
+  V(null, L(15, [['rune']], [5500, 12500, 16000], `
     ........
     ........
-    ........
+    .p....p.
     ..rrrr..
     ..rrrr..
     ..rrrr..
-    ........
-    ........`, 'Combine em cima das runas douradas para ativá-las.'),
-  L(17, [['earth', 25], ['air', 25]], [2000, 7000, 11500], `
+    .p....p.
+    ........`, 'Combine em cima das runas para ativá-las. Junte 4 em linha para varrer a linha ou a coluna.')),
+  V('shock', L(22, [['shock', 22]], [7500, 15000, 19000], `
     ...##...
-    ........
-    ........
+    .ww..ww.
+    .ww..ww.
     #......#
     #......#
+    .ww..ww.
+    .ww..ww.
+    ...##...`, 'Junte Ar em cima de uma poça: a descarga corre por todas as poças de uma vez.')),
+  V(null, L(15, [['stone']], [7000, 13500, 16000], `
     ........
     ........
-    ...##...`, 'Forme um L ou T para criar uma bomba elemental.'),
-  L(15, [['stone']], [3000, 9000, 10500], `
+    ..pppp..
+    .pbbbbp.
+    .pbbbbp.
+    ..pppp..
+    ........
+    ........`, 'As reações também quebram pedras. Queime as plantas em volta delas!')),
+  V('steam', L(15, [['steam', 26]], [5500, 13000, 15000], `
+    ........
+    .ee..ee.
+    .ee..ee.
     ........
     ........
-    ........
-    ..aaaa..
-    ..aaaa..
-    ........
-    ........
-    ........`, 'Combine ao lado da pedra para quebrá-la. A Terra causa dano dobrado!'),
-  L(21, [['rune']], [4000, 12500, 15500], `
-    r......r
-    .r....r.
-    ..r..r..
-    ...rr...
-    ...rr...
-    ..r..r..
-    .r....r.
-    r......r`, 'Junte 5 em linha para invocar o Prisma: ele elimina um elemento inteiro.'),
-  L(20, [['stone'], ['earth', 30]], [4000, 11000, 15000], `
+    .ee..ee.
+    .ee..ee.
+    ........`, 'Junte Água em cima da brasa: o vapor explode tudo em volta.')),
+  V(null, L(20, [['stone'], ['burn', 30]], [7500, 21000, 26000], `
     ........
     ........
-    bb....bb
-    ........
+    bbp..pbb
+    ..p..p..
     ...bb...
-    ........
-    bb....bb
-    ........`),
-  L(16, [['rune'], ['stone']], [5000, 10000, 12000], `
-    ##....##
-    #......#
+    ..p..p..
+    bbp..pbb
+    ........`, 'Todo incêndio deixa brasas. Jogue Água nelas para emendar uma explosão.')),
+  V(null, L(23, [['rune'], ['stone'], ['shock', 16]], [8500, 19500, 23000], `
+    ##.ww.##
+    #.w..w.#
     ..rrrr..
     b.rRRr.b
     b.rRRr.b
     ..rrrr..
-    #......#
-    ##....##`, 'Troque dois elementos especiais entre si para uma fusão devastadora!'),
+    #.w..w.#
+    ##.ww.##`, 'Troque dois elementos especiais entre si para uma fusão devastadora!')),
   L(15, [['ice']], [2500, 8000, 11000], `
     ........
     ........

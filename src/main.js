@@ -25,13 +25,17 @@ try { r = new Renderer($('#gl')); } catch (e) {
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
-for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism' })) icons[k] = r.icon(t);
+for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember' })) icons[k] = r.icon(t);
+Object.assign(icons, { burn: r.icon('plant', '0_0'), shock: r.icon('puddle', '3_0'), steam: r.icon('ember', '1_0') });
 // ícones das três formas de cada elemento
 const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
 let forms = [0, 0, 0, 0];
 function setForms(f) { forms = f; r.setForms(f); fx.forms = f; setSoundForms(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; }); }
 setForms(forms);
-const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia' };
+const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', plant: 'Plantas', burn: 'Plantas queimadas', shock: 'Poças em descarga', steam: 'Brasas em vapor' };
+// reações do tabuleiro vivo: [elemento, chão, nome]
+const REACT = { plant: ['earth', 'plant', 'A Terra deixa plantas'], burn: ['fire', 'plant', 'Incêndio'], shock: ['air', 'puddle', 'Descarga'], steam: ['water', 'ember', 'Vapor'] };
+const recipe = (k) => { const [e, g, t] = REACT[k]; return `<div class="recipe"><img src="${icons[e]}" alt=""><i>${k === 'plant' ? '→' : '+'}</i><img src="${icons[g]}" alt="">${k === 'plant' ? '' : '<i>=</i>'}<b>${t}</b></div>`; };
 const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
 const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
 const PCOL = ['#e0480c', '#1a6fe0', '#2f9a35', '#8265e0', '#b07a1c', '#c08a24'];
@@ -66,8 +70,10 @@ const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
 ];
+const HELP_LIVE = [...HELP.slice(0, 3), [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], HELP[4]];
 function helpDialog(back) {
-  dialog(`<h2>Como jogar</h2><div class="help">${HELP.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
+  const list = (screen === 'game' ? board?.living : unlocked() < PER_WORLD) ? HELP_LIVE : HELP;
+  dialog(`<h2>Como jogar</h2><div class="help">${list.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
 }
 function settings() {
   const inGame = screen === 'game';
@@ -104,13 +110,13 @@ function buildMap() {
 const goalImg = (g) => `<img src="${icons[g.k]}" alt="${NAME[g.k]}">`;
 function intro(n) {
   const lv = LEVELS[n], b = new Board(lv), f = formsOf(n); setForms(f);
-  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${lv.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${lv.tip ? `<p>${lv.tip}</p>` : ''}
+  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${lv.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${lv.learn ? recipe(lv.learn) : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
     <div class="row"><button class="btn alt" data-do="back">Voltar</button><button class="btn" data-do="go">Jogar!</button></div>`, {
     go: () => { close(); start(n, b); }, back: () => { close(); if (screen !== 'map') show('map'); },
   });
 }
 function start(n, b) {
-  level = n; board = b; busy = true; finishing = false; tool = null; idle = 0;
+  level = n; board = b; busy = true; finishing = false; tool = null; idle = 0; seen = new Set();
   setForms(formsOf(n)); fx.warm(); show('game'); setWorld(Math.floor(n / PER_WORLD));
   $('#lvl').textContent = 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
@@ -158,6 +164,9 @@ view.onCollect = (k, x, y, c) => {
   const b = el.querySelector('img').getBoundingClientRect();
   fx.comet(x, y, b.left + b.width / 2, b.top + b.height / 2, c, () => { play('collect'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
 };
+// o nome de cada reação aparece só na primeira vez em cada fase
+let seen = new Set();
+view.onReaction = (k) => { slow = Math.max(slow, 0.18); if (!seen.has(k)) { seen.add(k); banner(REACT[k][2] + '!', { burn: PCOL[0], shock: PCOL[3], steam: PCOL[1] }[k], true); } };
 let slow = 0; // câmera lenta (s) no instante da fusão
 view.onSpendMove = () => { shown.moves = Math.max(0, shown.moves - 1); hud(); };
 view.onPopup = (x, y, pts, el) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]}`; $('#pops').append(d); setTimeout(() => d.remove(), 950); };
