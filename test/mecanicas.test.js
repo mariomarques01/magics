@@ -12,7 +12,7 @@ function board(rows, more = {}) {
 }
 const run = (it) => [...it];
 
-test('quadrado de 4 cria um espírito; linha de 4 e L continuam valendo mais', () => {
+test('quadrado de 4 cria uma essência; linha de 4 e L continuam valendo mais', () => {
   const b = board(['FFWA', 'FWEA', 'WFAE', 'EAWE']), it = b.play(b.idx(1, 1), b.idx(1, 2)); it.next();
   const ev = it.next().value; assert.equal(ev.clears.length, 4); assert.equal(ev.created[0].piece.special, 's'); assert.equal(ev.created[0].i, b.idx(1, 1));
   const c = board(['FFFF', 'FFWA', 'WEAE', 'EAWE']); assert.notEqual(c.blast({ groups: c.findMatches() }).created[0].piece.special, 's');
@@ -22,13 +22,13 @@ test('tabuleiro novo não traz quadrados prontos', () => {
   for (let s = 0; s < 40; s++) { const b = new Board(LEVELS[s], mulberry(s)); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) assert.ok(!b.squareAt(x, y)); }
 });
 
-test('espírito vai ao que falta para vencer', () => {
+test('essência vai ao que falta para vencer', () => {
   const b = board(['FWEA', 'WEAF', 'EAFW', 'AFW3'], { goals: [['ice', 1]] }); b.cells[0].piece.special = 's';
   const ev = b.blast({ seeds: [[0, 0, FIRE, 'x']] }), f = ev.fx.find((q) => q.kind === 'spirit');
   assert.deepEqual([f.tx, f.ty], [3, 3]); assert.equal(b.cells[15].hp, 1); // fogo tira duas camadas
 });
 
-test('fusões do espírito: leva a bomba, trio e com prisma', () => {
+test('fusões da essência: leva a bomba, trio e com prisma', () => {
   const mk = (p, q) => { const b = board(['FWEA', 'WEAF', 'EAFW', 'AFWE']); Object.assign(b.cells[0], { piece: b.make(...p) }); b.cells[1].piece = b.make(...q); b.swapRaw(0, 1); return b.blast({ swap: [0, 1] }); };
   let ev = mk([FIRE, 's'], [WATER, 'b']); assert.equal(ev.fx.filter((f) => f.kind === 'spirit').length, 1); assert.ok(ev.fx.some((f) => f.kind === 'bomb'));
   ev = mk([FIRE, 's'], [WATER, 's']); const t = ev.fx.filter((f) => f.kind === 'spirit').map((f) => f.tx + ',' + f.ty); assert.equal(new Set(t).size, 3);

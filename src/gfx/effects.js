@@ -274,14 +274,18 @@ export class Effects {
     this.flash(COLORS[a].map((v, i) => (v + COLORS[b][i]) / 2), 0.25);
   }
 
-  // rastro do espírito em voo: penas soltas e a matéria do elemento
+  // o vidro da essência estoura e solta o elemento
+  burstGlass(el, x, y, s) {
+    this.glow(x, y, COLORS[el], 2.4 * s, 0.3, 0.6); this.r.wave(x, y, 7, 480, 0.4);
+    this.many(14, (i, n) => { const a = (i / n) * 6.28 + R(-0.2, 0.2), v = R(3, 7) * s; return { x: x + Math.cos(a) * 0.35 * s, y: y + Math.sin(a) * 0.35 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5 * s, g: 15 * s, drag: 0.8, k: PT.ice, c: pick([[1, 1, 1], [0.85, 0.95, 1], COLORS[el]]), s0: R(0.12, 0.34) * s, s1: 0.08 * s, life: R(0.4, 0.75), rot: R(0, 6), vr: R(-11, 11), a: 0.9 }; });
+  }
+  // rastro da essência em voo: a matéria do elemento, solta no ar
   flight(el, x, y, vx, vy, s) {
     this.light(x, y, COLORS[el], 2.6 * s, 0.5, 0.22); const back = () => ({ x: x + R(-0.25, 0.25) * s, y: y + R(-0.25, 0.25) * s, vx: -vx * R(0.02, 0.14) + R(-0.8, 0.8) * s, vy: -vy * R(0.02, 0.14) + R(-0.8, 0.8) * s });
-    if (el === 0) { this.many(2, () => ({ ...back(), k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.12, 0.02], s0: R(0.4, 0.75) * s, s1: 0.15 * s, life: R(0.25, 0.5), glow: true, a: 0.32, rot: R(0, 6) })); if (Math.random() < 0.4) this.many(1, () => ({ ...back(), k: PT.smoke, c: [0.25, 0.23, 0.22], s0: 0.4 * s, s1: 1.1 * s, life: 0.8, a: 0.3, rot: R(0, 6) })); }
-    else if (el === 1) this.many(2, () => ({ ...back(), k: PT.drop, align: true, g: 9 * s, c: pick(PAL[1]), s0: R(0.12, 0.3) * s, s1: 0.06 * s, life: R(0.3, 0.6) }));
+    if (el === 0) { this.many(4, () => ({ ...back(), k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.12, 0.02], s0: R(0.4, 0.75) * s, s1: 0.15 * s, life: R(0.25, 0.5), glow: true, a: 0.32, rot: R(0, 6) })); if (Math.random() < 0.4) this.many(1, () => ({ ...back(), k: PT.smoke, c: [0.25, 0.23, 0.22], s0: 0.4 * s, s1: 1.1 * s, life: 0.8, a: 0.3, rot: R(0, 6) })); }
+    else if (el === 1) this.many(4, () => ({ ...back(), k: PT.drop, align: true, g: 9 * s, c: pick(PAL[1]), s0: R(0.12, 0.3) * s, s1: 0.06 * s, life: R(0.3, 0.6) }));
     else if (el === 2) this.many(2, () => ({ ...back(), k: pick([PT.leaf, PT.shard]), g: 4 * s, c: pick(PAL[2]), s0: R(0.14, 0.32) * s, s1: 0.1 * s, life: R(0.4, 0.8), rot: R(0, 6), vr: R(-7, 7) }));
-    else this.many(2, () => ({ ...back(), k: PT.smoke, c: [0.92, 0.9, 1], s0: 0.35 * s, s1: 1 * s, life: R(0.35, 0.6), a: 0.28, swirl: R(-6, 6), rot: R(0, 6) }));
-    if (Math.random() < 0.22) this.emit({ ...back(), k: PT.feather, c: [1, 1, 1], g: 0.8 * s, s0: 0.36 * s, s1: 0.3 * s, life: R(0.8, 1.3), rot: R(0, 6), vr: R(-3, 3), swirl: R(-2, 2), a: 0.9 });
+    else this.many(3, () => ({ ...back(), k: PT.smoke, c: [0.92, 0.9, 1], s0: 0.35 * s, s1: 1 * s, life: R(0.35, 0.6), a: 0.28, swirl: R(-6, 6), rot: R(0, 6) }));
   }
   // poder: o elemento desaba do céu sobre a casa escolhida (a explosão vem em seguida, em `bomb`)
   strike(el, x, y, s, T) {

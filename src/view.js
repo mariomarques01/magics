@@ -208,13 +208,13 @@ export class BoardView {
     await this.wait(end + 0.03);
   }
 
-  // o espírito decola, faz uma curva no ar e mergulha no alvo
+  // a essência se liberta do vidro, faz uma curva no ar e mergulha no alvo
   fly({ x, y, tx, ty, el, carry, dur }) {
-    const s = { id: -++this.flights, type: Math.min(el, 3), special: 's', x, y, scale: 1, sx: 1, sy: 1, rot: 0, a: 1, flash: 0, z: 3 }, dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, bend = (this.flights % 2 ? 1 : -1) * Math.min(2.2, 0.8 + d * 0.3), mx = (x + tx) / 2 - (dy / d) * bend, my = (y + ty) / 2 + (dx / d) * bend - 0.6;
-    this.sprites.set(s.id, s); play('fly', s.type); let px = x, py = y, last = 0;
+    const s = { id: -++this.flights, type: Math.min(el, 3), special: null, x, y, scale: 1, sx: 1, sy: 1, rot: 0, a: 1, flash: 0, z: 3 }, dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, bend = (this.flights % 2 ? 1 : -1) * Math.min(2.2, 0.8 + d * 0.3), mx = (x + tx) / 2 - (dy / d) * bend, my = (y + ty) / 2 + (dx / d) * bend - 0.6;
+    this.sprites.set(s.id, s); play('fly', s.type); this.fx.burstGlass(s.type, this.px(x), this.py(y), this.cs); let px = x, py = y, last = 0;
     this.tween(dur, (k) => {
       const e = k < 0.25 ? 0 : ((k - 0.25) / 0.75) ** 1.6, a = (1 - e) ** 2, b = 2 * e * (1 - e), c = e * e, lift = Math.sin(Math.PI * Math.min(1, k * 1.1));
-      s.x = a * x + b * mx + c * tx; s.y = a * y + b * my + c * ty - 0.25 * Math.sin(Math.PI * Math.min(1, k * 2)); s.scale = 1 + 0.65 * lift; s.sx = 1 + 0.12 * Math.sin(k * 40); s.rot = Math.max(-0.5, Math.min(0.5, (s.x - px) * 2.4));
+      s.x = a * x + b * mx + c * tx; s.y = a * y + b * my + c * ty - 0.25 * Math.sin(Math.PI * Math.min(1, k * 2)); s.scale = 1 + 0.65 * lift; s.rot = s.type === 2 ? k * 7 : Math.max(-0.5, Math.min(0.5, (s.x - px) * 2.4)); // a rocha vai girando
       const v = 1 / Math.max(0.008, (k - last) * dur); this.fx.flight(s.type, this.px(s.x), this.py(s.y), (s.x - px) * v * this.cs, (s.y - py) * v * this.cs, this.cs); px = s.x; py = s.y; last = k;
       if (k === 1) { this.sprites.delete(s.id); const X = this.px(tx), Y = this.py(ty); this.fx.pop(s.type, X, Y, this.cs, 1.3); this.fx.matter(s.type, X, Y, 3.2 * this.cs, { dur: 0.7 }); this.fx.light(X, Y, COLORS[s.type], 3.4 * this.cs, 1.2, 0.5); this.fx.shake(5); this.push(tx, ty, 6, 2.6); if (!carry) play('hitSpirit', s.type); }
     });
@@ -316,11 +316,11 @@ export class BoardView {
     let drag = null; if (this.drag) { const { i, j, k } = this.drag, [ax, ay] = B.xy(i), [bx, by] = B.xy(j); drag = { a: B.cells[i].piece?.id, b: B.cells[j].piece?.id, dx: bx - ax, dy: by - ay, k }; }
     const list = [...this.sprites.values()].sort((a, b) => a.z - b.z);
     for (const s of list) {
-      const n = s.type === PRISM ? 'prism' : s.type === RELIC ? 'relic' : s.type + (s.special ?? '_' + (s.id % 3));
+      const n = s.type === PRISM ? 'prism' : s.type === RELIC ? 'relic' : s.type + (s.special ?? '_' + (Math.abs(s.id) % 3));
       let { scale, x, y, rot } = s;
       if (drag && (s.id === drag.a || s.id === drag.b)) { const m = s.id === drag.a ? drag.k : -drag.k; x += drag.dx * m; y += drag.dy * m; if (m > 0) scale *= 1.1; }
       if (this.hint?.includes(s.id)) { const w = Math.sin(T * 7); scale *= 1 + 0.07 * Math.abs(w); rot += w * 0.09; }
-      if (s.special === 's') scale *= 1.14; if (s.special || s.type === PRISM) scale *= 1.03 + 0.04 * Math.sin(T * 5 + s.id);
+      if (s.special || s.type === PRISM) scale *= 1.03 + 0.04 * Math.sin(T * 5 + s.id);
       const d = cs * 1.33 * scale; if (d <= 0) continue;
       if ((s.special || s.type === PRISM) && Math.random() < 0.14 * this.fx.density) this.fx.aurora(s.type, this.px(x), this.py(y), cs, s.special);
       if (s.type === 0 && this.fx.forms[0] === 1 && Math.random() < 0.008 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.6, y: this.py(y) - cs * 0.2, vy: -cs * 0.9, vx: (Math.random() - 0.5) * cs * 0.4, swirl: (Math.random() - 0.5) * 3, drag: 0.4, k: 14, c: [1, 0.75, 0.3], c1: [1, 0.2, 0], s0: cs * 0.08, life: 0.9, glow: true }); // brasas do sol

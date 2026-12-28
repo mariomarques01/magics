@@ -9,7 +9,7 @@ Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. S
 | Combinação | Resultado |
 |---|---|
 | 4 em linha | Varredura: limpa a linha ou a coluna |
-| Quadrado de 4 | Espírito: voa até o que falta para vencer |
+| Quadrado de 4 | Essência: dispara até o que falta para vencer |
 | L ou T | Bomba elemental: explode ao redor |
 | 5 em linha | Prisma: elimina um elemento inteiro |
 | Especial + especial | Fusão (Vapor, Magma, Nevasca, Tornado de Fogo...) |
@@ -22,7 +22,7 @@ Vitórias seguidas dão peças especiais no começo da fase (varredura, depois b
 
 ### Dentro da partida
 
-- **Espírito**: sacode as casas ao lado, voa e atinge o melhor alvo para o objetivo. Trocado com uma varredura ou bomba, leva a peça junto; com outro espírito, saem três; com o prisma, um elemento inteiro levanta voo.
+- **Essência**: esfera de vidro com um elemento dentro. Ao combinar, sacode as casas ao lado e o elemento dispara até o melhor alvo para o objetivo. Trocada com uma varredura ou bomba, leva a peça junto; com outra essência, saem três; com o prisma, um elemento inteiro se solta.
 - **Poderes elementais** (fase 4 em diante): cada peça destruída enche o medalhão do elemento (45 enchem). Cheio, o jogador escolhe uma casa e o elemento cai sobre ela: explosão 3x3, sem gastar jogada, que acende reações e marca o chão.
 - **Peça radiante** (fase 8 em diante): brilha por 4 jogadas; combinada a tempo, vale meio poder.
 

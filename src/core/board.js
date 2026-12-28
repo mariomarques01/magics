@@ -22,7 +22,7 @@ const SPRING = { P: 'plant', W: 'puddle', E: 'ember' }, SPRING_TURNS = 2;
 export const CHARGE = 45;
 // peça radiante: aparece de tempos em tempos e, combinada antes de apagar, vale meia carga
 const STAR_EVERY = 4, STAR_TURNS = 4, STAR_GIFT = Math.ceil(CHARGE / 2);
-const FLIGHT = 0.55; // voo do espírito até o alvo (s)
+const FLIGHT = 0.55; // voo da essência até o alvo (s)
 
 const LINE_STEP = 0.035; // atraso por célula conforme o raio avança (s)
 
@@ -304,7 +304,7 @@ export class Board {
       for (const c of this.cells) if (isElement(c.piece)) n[c.piece.type]++;
       return n.indexOf(Math.max(...n));
     };
-    // espírito: sacode as casas ao lado e voa até onde mais ajuda; o alvo é escolhido na chegada
+    // essência: sacode as casas ao lado e voa até onde mais ajuda; o alvo é escolhido na chegada
     const aimed = new Set();
     const spirit = (i, t, el, carry = null, k = 0) => {
       const [x, y] = this.xy(i), at = t + FLIGHT + k * 0.12, f = { kind: 'spirit', x, y, t: t + k * 0.12, el, carry, dur: FLIGHT, tx: x, ty: y };
@@ -414,7 +414,7 @@ export class Board {
     return ev;
   }
 
-  // melhor alvo para um espírito do elemento `el`: primeiro o que falta para vencer
+  // melhor alvo para uma essência do elemento `el`: primeiro o que falta para vencer
   target(el, taken, settled) {
     const need = new Set(this.goals.filter((g) => this.goalLeft(g) > 0).map((g) => g.k)); let best = -1, top = -1;
     this.cells.forEach((c, i) => {
