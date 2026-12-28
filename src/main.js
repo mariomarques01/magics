@@ -11,9 +11,11 @@ import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterEnd } from './core/levels.
 import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
 import { toCode, fromCode } from './core/merge.js';
 import * as cloud from './cloud.js';
+import * as os from './platform.js';
+import { earned } from './core/achievements.js';
 import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
-import { save, persist, persistLocal, unlocked, absorb } from './save.js';
+import { save, persist, persistLocal, unlocked, absorb, onSave } from './save.js';
 import { unlockAudio, applyVolumes, setMusicWorld, setScene, setSoundForms, play } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -98,9 +100,9 @@ function settings() {
   const inGame = screen === 'game';
   const tog = (k, n) => `<button class="tog" data-do="${k}" aria-pressed="${save[k]}">${n}<i></i></button>`;
   const flip = (k) => (b) => { save[k] = !save[k]; b.setAttribute('aria-pressed', save[k]); applyVolumes(); lighten(); persistLocal(); };
-  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}${tog('light', 'Efeitos leves')}<button class="tog" data-do="help">Como jogar<i></i></button>${inGame ? '' : '<button class="tog" data-do="data">Meu progresso<i></i></button>'}
+  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}${os.mobile ? tog('buzz', 'Vibração') : ''}${tog('light', 'Efeitos leves')}<button class="tog" data-do="help">Como jogar<i></i></button>${inGame ? '' : `<button class="tog" data-do="data">Meu progresso<i></i></button>${os.kind === 'steam' ? '<button class="tog" data-do="exit">Sair do jogo<i></i></button>' : ''}`}
     <div class="row">${inGame ? '<button class="btn alt" data-do="quit">Sair</button>' : ''}<button class="btn" data-do="ok">${inGame ? 'Continuar' : 'Fechar'}</button></div>`, {
-    sound: flip('sound'), music: flip('music'), light: flip('light'), data: progressDialog, help: () => helpDialog(settings), ok: close, quit: () => { close(); gaveUp(); show('map'); },
+    sound: flip('sound'), music: flip('music'), light: flip('light'), buzz: flip('buzz'), exit: os.quit, data: progressDialog, help: () => helpDialog(settings), ok: close, quit: () => { close(); gaveUp(); show('map'); },
   });
 }
 async function copy(text, done) {
@@ -108,9 +110,10 @@ async function copy(text, done) {
 }
 function progressDialog() {
   dialog(`<h2>Meu progresso</h2><p>${cloud.on ? 'Seu progresso é salvo na nuvem. Vincule um e-mail para recuperá-lo em outro aparelho.' : 'O progresso fica neste aparelho. Guarde o código para levar a outro.'}</p>
-    ${cloud.on ? `<button class="tog" data-do="mail">${cloud.email() ? 'E-mail vinculado' : 'Vincular e-mail'}<i></i></button>` : ''}<button class="tog" data-do="out">Copiar código<i></i></button><button class="tog" data-do="in">Usar um código<i></i></button><button class="tog" data-do="rep">Copiar relatório de teste<i></i></button>
+    ${cloud.on ? `<button class="tog" data-do="mail">${cloud.email() ? 'E-mail vinculado' : 'Vincular e-mail'}<i></i></button><button class="tog" data-do="del">Apagar dados da nuvem<i></i></button>` : ''}<button class="tog" data-do="out">Copiar código<i></i></button><button class="tog" data-do="in">Usar um código<i></i></button><button class="tog" data-do="rep">Copiar relatório de teste<i></i></button>
     <div class="row"><button class="btn" data-do="ok">Voltar</button></div>`, {
     out: () => copy(toCode(save), 'Código copiado.'), rep: () => copy(report(), 'Relatório copiado.'), ok: settings, mail: mailDialog,
+    del: () => dialog('<h2>Apagar da nuvem?</h2><p>Remove sua conta, pontuações e registro de compras do servidor. O progresso deste aparelho continua aqui.</p><p id="err"></p><div class="row"><button class="btn" data-do="no">Manter</button><button class="btn alt" data-do="yes">Apagar</button></div>', { no: progressDialog, yes: async () => { if (await cloud.erase()) { close(); toastTop('Dados apagados da nuvem.'); } else $('#err').textContent = 'Não foi possível agora. Tente de novo.'; } }),
     in: () => { dialog(`<h2>Usar um código</h2><p>Nada se perde: ficam os melhores resultados dos dois.</p><textarea placeholder="Cole aqui" aria-label="Código"></textarea><p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Usar</button></div>`, { no: progressDialog, go: () => { const s = fromCode($('#dialog textarea').value); if (!s) { $('#err').textContent = 'Código inválido. Confira se copiou inteiro.'; return; } absorb(s); persist(); close(); show(screen); toastTop('Progresso recuperado.'); } }); },
   });
 }
@@ -192,8 +195,8 @@ async function rankDialog(back) {
   const ol = document.createElement('ol'); ol.className = 'rank'; top.forEach((t, i) => { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = `${i + 1}. ${t.name}`; b.textContent = num(t.score); if (t.me) li.className = 'me'; li.append(s, b); ol.append(li); }); el.replaceWith(ol);
 }
 async function share(score) {
-  const n = streakNow(save.daily, dayKey()), text = `Fiz ${num(score)} pontos no desafio de hoje do Magics${n > 1 ? `, no meu ${n}º dia seguido` : ''}. O tabuleiro é igual para todos: consegue mais?`, url = location.origin + location.pathname;
-  if (navigator.share) { try { await navigator.share({ text, url }); } catch { /* cancelado */ } } else copy(`${text} ${url}`, 'Texto copiado.');
+  const n = streakNow(save.daily, dayKey()), text = `Fiz ${num(score)} pontos no desafio de hoje do Magics${n > 1 ? `, no meu ${n}º dia seguido` : ''}. O tabuleiro é igual para todos: consegue mais?`;
+  if (!(await os.share(text))) copy(`${text} ${os.siteUrl()}`, 'Texto copiado.');
 }
 function eventDialog() {
   const today = dayKey(), ev = eventOf(today), w = save.week.id === weekKey(today) ? save.week : { pts: 0, got: 0 }, max = STEPS[STEPS.length - 1][0], left = weekLeft(today), next = STEPS[w.got];
@@ -271,7 +274,7 @@ const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria
 view.onBlast = (ev) => {
   if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
 };
-view.onImpact = (t) => { slow = Math.max(slow, t); }; // o golpe pesa por um instante
+view.onImpact = (t) => { slow = Math.max(slow, t); if (save.buzz) os.buzz(true); }; // o golpe pesa por um instante
 view.onBonus = (n) => { shown.moves = board.moves; const b = $('#orb').getBoundingClientRect(); for (let i = 0; i < n * 3; i++) fx.comet(r.W / 2, view.py(board.h / 2), b.left + b.width / 2, b.top + b.height / 2, COLORS[i % 4], i ? null : () => { hud(); play('relic'); }, i * 0.05); banner(`Reação em cadeia: +${n}`, PCOL[5], true); };
 view.onBanner = (t) => banner(t);
 view.onGoal = hud;
@@ -364,12 +367,17 @@ async function trySwap(a, b) {
   turn(board.play(a, b));
 }
 function spend(k) { save.boosters[k]--; persist(); document.querySelectorAll('.boost').forEach((b) => b.classList.remove('on')); $('#toast').classList.remove('on'); }
+// casa tocada: usa o martelo ou recusa o que não se move; true = nada mais a fazer
+function press(i) {
+  if (tool === 'hammer') { if (board.cells[i].piece?.type === 5 || board.cells[i].source) { toast(board.cells[i].source ? 'A nascente não pode ser quebrada.' : 'A relíquia não pode ser quebrada.'); return true; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return true; }
+  if (!board.movable(i)) { if (board.cells[i].fog || board.cells[i].blocker) { view.cells[i].hit = 0.7; play('bad'); } return true; }
+  return false;
+}
 stage.addEventListener('pointerdown', (e) => {
-  if (busy || !board) return;
+  view.cursor = -1; if (busy || !board) return;
   const i = view.cellAt(e.clientX, e.clientY); idle = 0; view.hint = null;
   if (i < 0 || board.cells[i].void) { view.selected = -1; return; }
-  if (tool === 'hammer') { if (board.cells[i].piece?.type === 5) { toast('A relíquia não pode ser quebrada.'); return; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return; }
-  if (!board.movable(i)) { if (board.cells[i].fog || board.cells[i].blocker) { view.cells[i].hit = 0.7; play('bad'); } return; }
+  if (press(i)) return;
   if (view.selected >= 0 && board.adjacent(view.selected, i)) { trySwap(view.selected, i); return; }
   down = { i, x: e.clientX, y: e.clientY }; view.selected = i;
   try { stage.setPointerCapture(e.pointerId); } catch { /* ponteiro sintético */ }
@@ -399,7 +407,43 @@ ui.addEventListener('click', (e) => {
     tool = k; tools(); toast(k === 'hammer' ? 'Martelo de Pedra: toque na casa que quer quebrar.' : 'Mão do Vento: troque duas peças vizinhas sem gastar jogada.');
   }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && screen === 'game' && $('#veil').hidden) settings(); });
+// teclado e controle: setas movem, Enter/A escolhe, Esc/B volta. Com uma peça escolhida, a seta faz a troca.
+const DIR = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+function command(k, repeat) {
+  const modal = !$('#veil').hidden;
+  if (k === 'pause') { if (screen === 'game' && !modal) settings(); else command('back'); return; }
+  if (k === 'back') {
+    if (modal) { if (finishing) return; const b = ['back', 'no', 'ok', 'map'].map((d) => $(`#dialog [data-do=${d}]`)).find(Boolean); if (b) b.click(); else close(); return true; }
+    if (screen === 'game') { if (tool || view.selected >= 0) { tool = null; view.selected = -1; $('#toast').classList.remove('on'); tools(); } else settings(); return true; }
+    if (screen === 'map') { show('title'); return true; } return false;
+  }
+  if (screen === 'game' && !modal) {
+    if (busy) return; idle = 0; view.hint = null;
+    if (!(view.cursor >= 0)) { view.cursor = board.idx(board.w >> 1, board.h >> 1); if (k !== 'ok') return; }
+    const [x, y] = board.xy(view.cursor), d = DIR[k];
+    if (d) { let j = board.idx(x + d[0], y + d[1]); if (view.selected >= 0) { const i = view.selected; if (j >= 0 && board.movable(j)) { view.cursor = j; trySwap(i, j); } else { play('bad'); view.selected = -1; } return; } for (let n = 2; j < 0 && n < 9; n++) j = board.idx(x + d[0] * n, y + d[1] * n); if (j >= 0) view.cursor = j; return; }
+    if (k === 'ok' && !repeat) { const i = view.cursor; if (view.selected === i) view.selected = -1; else if (!press(i)) { view.selected = i; play('click'); } } return;
+  }
+  const list = [...(modal ? $('#dialog') : $('#' + screen)).querySelectorAll('button:not([disabled]),input,textarea')].filter((b) => b.offsetParent), at = document.activeElement, i = list.indexOf(at);
+  if (k === 'ok') return void (i >= 0 ? at : list[0])?.click();
+  if (i < 0) { ($('#' + screen + ' .btn') && !modal ? $('#' + screen + ' .btn') : list[0])?.focus(); return; }
+  const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [ax, ay] = c(at), d = DIR[k]; let best = null, cost = 1e9; // vizinho mais próximo na direção
+  for (const b of list) { if (b === at) continue; const [bx, by] = c(b), f = (bx - ax) * d[0] + (by - ay) * d[1], s = Math.abs((bx - ax) * d[1]) + Math.abs((by - ay) * d[0]); if (f > 4 && f + s * 2 < cost) { cost = f + s * 2; best = b; } }
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+}
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'back', Enter: 'ok', ' ': 'ok' };
+addEventListener('keydown', (e) => {
+  if (e.key === 'F11') { e.preventDefault(); os.fullscreen(); return; }
+  const k = KEYS[e.key]; if (!k || (/INPUT|TEXTAREA/.test(e.target.tagName) && k !== 'back')) return; unlockAudio();
+  if (k === 'ok' && !(screen === 'game' && $('#veil').hidden)) return; // nos menus o navegador já aciona o botão em foco
+  e.preventDefault(); command(k, e.repeat);
+});
+const PAD = [[0, 'ok'], [1, 'back'], [9, 'pause'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']], held = {};
+function gamepads(now) {
+  if (!navigator.getGamepads) return; const p = [...navigator.getGamepads()].find((g) => g?.connected); if (!p) return;
+  const on = new Set(PAD.filter(([b]) => p.buttons[b]?.pressed).map((b) => b[1])), [x, y] = p.axes; if (Math.max(Math.abs(x), Math.abs(y)) > 0.6) on.add(Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down');
+  for (const [, k] of PAD) { if (!on.has(k)) { held[k] = 0; continue; } if (!held[k] || (DIR[k] && now > held[k])) { const first = !held[k]; held[k] = now + (first ? 380 : 130); document.body.classList.add('pad'); unlockAudio(); command(k, !first); } }
+}
 
 // ---------------------------------------------------------------- laço principal
 function refit() { r.resize(); if (screen === 'game' && board) view.layout(stage.getBoundingClientRect()); }
@@ -425,6 +469,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now >= prev && now - prev < 9.5) return; // telas de 120 Hz ou mais: 60 quadros bastam e poupam bateria
   const raw = Math.max(0, now - prev) / 1000; prev = now; let dt = Math.min(raw, 0.05);
+  gamepads(now);
   if (slow > 0) { slow -= dt; dt *= 0.4; }
   // se o aparelho não acompanha, reduz resolução e partículas
   if (raw < 0.25 && document.visibilityState === 'visible') {
@@ -446,6 +491,8 @@ function frame(now) {
     if (idle > 6 && !view.hint && !tool) { const m = board.possibleMoves().map((x) => [evaluate(board, x), x]).sort((p, q) => q[0] - p[0])[0]; if (m) view.hint = m[1].map((i) => board.cells[i].piece.id); }
   }
   if (board) { const s = $('#score'), v = shown.score + Math.ceil((board.score - shown.score) * 0.18); if (v !== shown.score) { shown.score = v; s.textContent = v.toLocaleString('pt-BR'); } }
+  const cur = $('#cursor'), on = board && view.cursor >= 0 && $('#veil').hidden; if (cur.hidden === !!on) cur.hidden = !on;
+  if (on) { const [x, y] = board.xy(view.cursor), z = view.cs * (view.selected === view.cursor ? 0.92 : 1.04); cur.style.cssText = `width:${z}px;height:${z}px;transform:translate(${view.px(x) - z / 2}px,${view.py(y) - z / 2}px)`; cur.classList.toggle('held', view.selected === view.cursor); }
   r.showBig = screen === 'title';
   r.render(dt, (S, A, G, flush) => { if (r.showBig) { drawTitle(S, r.time); flush('big'); } view.draw(S); fx.draw(A, G); });
 }
@@ -453,6 +500,9 @@ document.body.dataset.screen = 'title'; titleInfo(); lighten(); setWorld(0, true
 cloud.begin(() => { if (screen !== 'game') show(screen); }); // sincroniza se a nuvem estiver configurada
 // começa com o cenário já na tela (ou segue sem ele se a rede demorar); os outros vêm em seguida
 Promise.race([r.plate(0).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(0).ready.then(() => [1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
+
+os.begin({ back: () => command('back'), restore: (s) => { if (absorb(s) && screen !== 'game') show(screen); } });
+onSave(() => { os.backup(save); os.achieve(earned(save)); }); os.achieve(earned(save));
 
 // Gancho de testes (npm run dev): não existe na versão publicada
 if (import.meta.env.DEV) window.__magics = { r, fx, view, save, start: (n) => { close(); start(n, new Board(LEVELS[n])); }, daily: () => { close(); start(-1, dailyBoard(dayKey()), dayKey()); }, get log() { return moveLog; }, report, show, get board() { return board; }, get busy() { return busy; }, turn: (it) => turn(it), play, applyVolumes };

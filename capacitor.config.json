@@ -1,0 +1,16 @@
+{
+  "appId": "io.github.mariomarques01.magics",
+  "appName": "Magics",
+  "webDir": "dist",
+  "backgroundColor": "#0b0d1c",
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#0b0d1c"
+    },
+    "SystemBars": {
+      "hidden": true,
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

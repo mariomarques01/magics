@@ -12,12 +12,25 @@
     "curva": "node scripts/curva.js",
     "fases": "node scripts/fases.js",
     "desafios": "node scripts/desafios.js",
-    "sons": "node scripts/sons.js"
+    "sons": "node scripts/sons.js",
+    "nuvem": "node scripts/nuvem.js",
+    "android": "vite build && cap sync android && cap open android",
+    "ios": "vite build && cap sync ios && cap open ios",
+    "desktop": "vite build && npm --prefix desktop start"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "vite": "^8.4.6"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
     "@fontsource/cinzel": "^6.0.0",
     "@fontsource/dm-serif-display": "^6.0.0",
     "@fontsource/figtree": "^6.0.0"

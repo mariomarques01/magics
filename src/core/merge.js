@@ -6,11 +6,11 @@ export function merge(a, b) {
   for (const [k, v] of Object.entries(now.daily?.best ?? {})) best[k] = Math.max(best[k] || 0, v);
   const da = a.daily ?? {}, db = b.daily ?? {}, d = (da.last ?? '') > (db.last ?? '') ? da : (da.last ?? '') < (db.last ?? '') ? db : (da.streak || 0) >= (db.streak || 0) ? da : db;
   const wa = a.week ?? {}, wb = b.week ?? {}, week = (wa.id ?? '') > (wb.id ?? '') ? wa : (wa.id ?? '') < (wb.id ?? '') ? wb : { id: wa.id ?? null, pts: Math.max(wa.pts || 0, wb.pts || 0), got: Math.max(wa.got || 0, wb.got || 0) };
-  return { ...old, ...now, stars: maxAll(a.stars, b.stars), best: maxAll(a.best, b.best), boosters: { ...old.boosters, ...now.boosters }, daily: { best, last: d.last ?? null, streak: d.streak || 0, top: Math.max(da.top || 0, db.top || 0) }, week: { ...week } };
+  return { ...old, ...now, stars: maxAll(a.stars, b.stars), best: maxAll(a.best, b.best), boosters: { ...old.boosters, ...now.boosters }, daily: { best, last: d.last ?? null, streak: d.streak || 0, top: Math.max(da.top || 0, db.top || 0) }, week: { ...week }, paid: [...new Set([...(a.paid ?? []), ...(b.paid ?? [])])] };
 }
 
 // Só o que é progresso viaja; volume, música e medições ficam no aparelho.
-const KEYS = ['stars', 'best', 'boosters', 'streak', 'daily', 'week', 'at'];
+const KEYS = ['stars', 'best', 'boosters', 'streak', 'daily', 'week', 'paid', 'at'];
 export const portable = (s) => Object.fromEntries(KEYS.map((k) => [k, s[k]]));
 const int = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
 // aceita apenas o formato conhecido: o código pode vir de qualquer lugar
@@ -21,6 +21,7 @@ export function clean(s) {
     stars: list(s.stars, 3), best: list(s.best, 1e8), boosters: Object.fromEntries(['hammer', 'wind', 'tide'].map((k) => [k, int(s.boosters?.[k], 999)])), streak: int(s.streak, 9999), at: int(s.at, 1e14),
     daily: { best: Object.fromEntries(Object.entries(s.daily?.best ?? {}).filter(([k]) => day(k)).slice(-40).map(([k, v]) => [k, int(v, 1e8)])), last: day(s.daily?.last) ? s.daily.last : null, streak: int(s.daily?.streak, 9999), top: int(s.daily?.top, 1e8) },
     week: { id: day(s.week?.id) ? s.week.id : null, pts: int(s.week?.pts, 1e6), got: int(s.week?.got, 4) },
+    paid: Array.isArray(s.paid) ? s.paid.filter(Number.isSafeInteger).slice(0, 2000) : [],
   };
 }
 const sum = (t) => { let h = 7; for (const c of t) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h.toString(36); };

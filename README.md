@@ -48,6 +48,7 @@ npm run tune     # taxa de vitória simulada; com "-- --write" recalibra jogadas
 npm run curva    # taxa de vitória para iniciante, médio e bom ("-- --diarios" para os desafios)
 npm run fases    # recria as fases 33 a 100
 npm run desafios # recria os 140 desafios diários
+npm run nuvem    # refaz a cópia das regras usada pelo servidor
 npm run sons     # mede os sons; com "-- pasta" grava em WAV
 npm run build
 ```
@@ -62,6 +63,12 @@ npm run build
 - `src/synth.js`: síntese dos sons
 - `src/audio.js`: mixagem e música
 - `src/main.js`: telas, HUD e entrada
+- `src/platform.js`: diferenças entre navegador, Android, iPhone e Steam
+
+## Aplicativos, nuvem e cobrança
+
+- [Android, iPhone e Steam](docs/lojas.md)
+- [Nuvem e cobrança](docs/nuvem-e-cobranca.md)
 
 ## Publicação
 

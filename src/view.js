@@ -22,7 +22,7 @@ export class BoardView {
   constructor(r, fx) { this.r = r; this.fx = fx; this.tasks = []; this.sprites = new Map(); this.cells = []; this.board = null; this.clock = 0; this.pop = 1; }
 
   attach(board, tint) {
-    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = -1; this.drag = null; this.hint = null; this.clock = 0;
+    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.clock = 0;
     this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, source: c.source, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;

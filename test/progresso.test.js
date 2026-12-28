@@ -68,7 +68,7 @@ test('evento da semana: prêmios uma vez só e recomeço na segunda', () => {
 });
 
 test('união de progressos: nada se perde e o código volta igual', () => {
-  const a = { stars: [3, 1], best: [900, 100], boosters: { hammer: 1, wind: 0, tide: 2 }, streak: 4, daily: { best: { '2026-12-28': 5 }, last: '2026-12-28', streak: 1, top: 5 }, week: { id: '2026-12-28', pts: 300, got: 1 }, at: 20 };
+  const a = { stars: [3, 1], best: [900, 100], boosters: { hammer: 1, wind: 0, tide: 2 }, streak: 4, daily: { best: { '2026-12-28': 5 }, last: '2026-12-28', streak: 1, top: 5 }, week: { id: '2026-12-28', pts: 300, got: 1 }, paid: [7], at: 20 };
   const b = { stars: [1, 2, 1], best: [500, 700, 50], boosters: { hammer: 9, wind: 9, tide: 9 }, streak: 0, daily: { best: { '2026-12-28': 9, '2026-12-27': 2 }, last: '2026-12-28', streak: 2, top: 9 }, week: { id: '2026-12-28', pts: 200, got: 0 }, at: 10 };
   const m = merge(a, b); assert.deepEqual(m.stars, [3, 2, 1]); assert.deepEqual(m.best, [900, 700, 50]); assert.deepEqual(m.boosters, a.boosters); assert.equal(m.daily.best['2026-12-28'], 9); assert.equal(m.daily.streak, 2); assert.equal(m.week.pts, 300);
   assert.deepEqual(merge(b, a).stars, m.stars); assert.deepEqual(portable(merge(m, m)), portable(m));

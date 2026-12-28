@@ -1,0 +1,30 @@
+{
+  "name": "magics-desktop",
+  "productName": "Magics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Magics: Reino dos Elementos",
+  "author": "Magics",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "steamworks.js": "0.4.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.mariomarques01.magics",
+    "directories": { "output": "saida" },
+    "files": ["main.cjs", "preload.cjs", "steam.json"],
+    "asarUnpack": ["**/steamworks.js/**"],
+    "extraResources": [{ "from": "../dist", "to": "jogo" }],
+    "win": { "target": "dir" },
+    "linux": { "target": "dir", "category": "Game" },
+    "mac": { "target": "dir", "category": "public.app-category.puzzle-games", "identity": null }
+  }
+}

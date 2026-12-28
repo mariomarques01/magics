@@ -5,3 +5,5 @@ export const CLOUD = {
   key: '', // chave publicável (sb_publishable_...)
 };
 export const SHOP = { on: false };
+// Endereço público do jogo, usado ao compartilhar a partir dos aplicativos
+export const SITE = 'https://mariomarques01.github.io/magics/';

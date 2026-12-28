@@ -1,0 +1,88 @@
+name: Compilar aplicativos
+
+# Android, iPhone (simulador) e computador. Rode em Actions > Compilar aplicativos > Run workflow,
+# ou crie uma etiqueta v1.2.3. Os arquivos ficam em "Artifacts" no fim da execução.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      TEM_CHAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm test && npm run build && npx cap sync android
+      - name: APK de teste (instala direto no celular)
+        run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Pacote assinado para a Play Store
+        if: env.TEM_CHAVE == 'true'
+        working-directory: android
+        env:
+          CHAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/chave.jks"
+          ANDROID_KEYSTORE="$RUNNER_TEMP/chave.jks" ./gradlew bundleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/chave.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magics-android
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && npx cap sync ios
+      - name: Compilar para o simulador (sem assinatura)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+      - run: ditto -c -k --keepParent ios/build/Build/Products/Debug-iphonesimulator/App.app magics-simulador.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: magics-iphone-simulador, path: magics-simulador.zip }
+
+  computador:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nome: windows, pasta: win-unpacked }
+          - { os: ubuntu-latest, nome: linux, pasta: linux-unpacked }
+          - { os: macos-latest, nome: mac, pasta: 'mac*' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Juntar em um arquivo só (preserva permissões)
+        shell: bash
+        run: tar -czf magics-${{ matrix.nome }}.tar.gz -C desktop/saida $(cd desktop/saida && ls -d ${{ matrix.pasta }})
+      - uses: actions/upload-artifact@v4
+        with: { name: 'magics-${{ matrix.nome }}', path: 'magics-${{ matrix.nome }}.tar.gz' }
