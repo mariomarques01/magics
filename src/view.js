@@ -146,7 +146,10 @@ export class BoardView {
       play('match', ev.chain, ev.popups[0].el);
       if (ev.chain > 0) { const c = COLORS[ev.popups[0].el]; fx.shake(Math.min(1 + ev.chain, 8)); fx.aura(c, Math.min(0.2 + ev.chain * 0.14, 1)); fx.punch(Math.min(0.004 * ev.chain, 0.025)); }
     }
-    for (const p of ev.popups) fx.rays(this.px(p.x), this.py(p.y), COLORS[p.el], cs * (4 + Math.min(ev.chain, 4)), 0.55);
+    for (const p of ev.popups) { // direção do alinhamento a partir das peças do mesmo elemento em volta
+      const near = ev.clears.filter((c) => c.piece.type === p.el && !c.t).map((c) => this.board.xy(c.i)), h = near.filter((q) => Math.abs(q[1] - p.y) < 0.3).length, v = near.filter((q) => Math.abs(q[0] - p.x) < 0.3).length;
+      const n = 1 + Math.min(ev.chain, 4) * 0.35; if (h >= v) fx.streak(p.el, this.px(p.x), this.py(p.y), 1, 0, cs, n); if (v >= h) fx.streak(p.el, this.px(p.x), this.py(p.y), 0, 1, cs, n);
+    }
     for (const c of ev.clears) if (c.piece.type < 4) this.at(c.t + 0.1, () => this.onCollect?.(['fire', 'water', 'earth', 'air'][c.piece.type], X(c.i), Y(c.i), COLORS[c.piece.type]));
     for (const d of ev.damage) if (!d.hp) this.at(d.t, () => this.onCollect?.(d.kind, X(d.i), Y(d.i), COLORS[Math.min(d.el, 4)]));
     for (const q of ev.runes) if (!q.left) this.at(q.t + 0.1, () => this.onCollect?.('rune', X(q.i), Y(q.i), [1, 0.8, 0.35]));

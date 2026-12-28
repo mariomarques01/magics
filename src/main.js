@@ -111,7 +111,7 @@ function intro(n) {
 }
 function start(n, b) {
   level = n; board = b; busy = true; finishing = false; tool = null; idle = 0;
-  setForms(formsOf(n)); show('game'); setWorld(Math.floor(n / PER_WORLD));
+  setForms(formsOf(n)); fx.warm(); show('game'); setWorld(Math.floor(n / PER_WORLD));
   $('#lvl').textContent = 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
   document.querySelectorAll('.score em').forEach((e, i) => { e.style.left = STAR_AT[i] + '%'; e.className = ''; });

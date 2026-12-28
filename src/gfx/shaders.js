@@ -1,7 +1,7 @@
 // Toda a arte do jogo é procedural: estes shaders desenham peças, obstáculos,
 // cenários e efeitos. Não há nenhuma imagem no projeto.
 
-import { SIGNATURES } from './signatures.js';
+import { SIGNATURES, signature } from './signatures.js';
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -348,26 +348,22 @@ void main(){ vec2 q=vec2(mix(-E.x-1.,E.y+1.,p.x*.5+.5),p.y*HH); float ax=abs(q.x
   ${body} }`;
 
 export const BEAM_FS = {
-  0: BEAM(`float n=fbm(vec2(ax*1.3-T*11.,q.y*2.2+seed)); float n2=fbm(vec2(ax*3.-T*17.,q.y*4.-seed));
-    float w=(.34+.5*n+.35*tip)*(1.-.45*smoothstep(.4,1.,t)); float y=abs(q.y+.25*(n2-.5))/w; float h=(1.25-y)*(.75+.7*n2)+tip*.5;
-    float a=smoothstep(.0,.35,h)*env; vec3 c=fireRamp(h*1.05); o=vec4(c*a*1.15,a*.9);`),
-  1: BEAM(`float w=.46+.32*tip+.1*sin(ax*3.-T*9.); float up=q.y+.16*sin(ax*2.4-T*10.+seed)+.1*sin(ax*5.-T*15.); float y=abs(up)/w;
-    float f=fbm(vec2(ax*2.-T*10.,q.y*5.+seed)); vec4 v=voro(vec2(ax*2.2-T*7.,q.y*3.),T*3.); float a=smoothstep(1.08,.86,y+.25*(f-.5))*env;
-    vec3 c=mix(vec3(.55,.95,1.),vec3(.02,.35,.95),smoothstep(.0,.9,y)); c+=vec3(.8,1.,1.)*smoothstep(.18,.0,v.x)*.6; float foam=smoothstep(.7,1.,y+.4*(f-.4)); c=mix(c,vec3(1),max(foam,tip*.7)); o=vec4(c*a,a*.92);`),
-  2: BEAM(`o=vec4(0); float cr=abs(q.y-.16*sin(q.x*3.+seed)-.12*(noise(vec2(q.x*5.,seed))-.5)*2.); float cw=.16*env*(1.-.4*t);
-    vec4 g=pm(vec3(.1,.04,.02),smoothstep(cw+.1,cw+.04,cr)*env); g=over(vec4(vec3(.55,1.,.25)*1.3,.6)*smoothstep(cw,cw*.3,cr)*env,g);
-    for(int L=0;L<3;L++){ float k=float(L); float fx=q.x*1.7+k*.33+seed; float id=floor(fx); vec2 h=hash2(vec2(id,k+seed)); float cx=fract(fx)-.5-(h.x-.5)*.25;
-      float ix=abs((id+.5-k*.33-seed)/1.7); float a0=smoothstep(ix/(mx+1.5)*.45,ix/(mx+1.5)*.45+.1,t)*(1.-smoothstep(.62,.95,t)); float H=(.55+.75*h.y)*a0; float base=-.42+.12*k; float yy=(q.y-base)/max(H,.01);
-      cx+=(h.x-.5)*.35*yy; float m=smoothstep(.02,-.02,abs(cx)-.36*(1.-yy))*step(0.,yy)*step(yy,1.)*step(.02,H)*step(ix,mx-.6);
-      vec3 c=cx<0.02?vec3(.8,.6,.36):vec3(.38,.23,.14); c*=.75+.45*noise(q*9.); c=mix(c,vec3(.45,.95,.25),smoothstep(.55,1.,yy)*.9); c=mix(c,vec3(.12,.06,.03),smoothstep(.1,.0,.36*(1.-yy)-abs(cx))*.5); g=over(pm(c,m),g); }
-    o=g+vec4(vec3(.75,.55,.3)*.5,.3)*tip*env*fbm(q*3.-T);`),
-  3: BEAM(`float g=0.; for(int i=0;i<6;i++){ float k=float(i); float amp=.2+.13*k; float y=amp*sin(ax*(2.6-.2*k)-T*(15.+k)+k*1.9+seed); float d=abs(q.y-y); float seg=smoothstep(.2,.7,noise(vec2(ax*.8-T*7.,k*7.))); g+=.034/(d+.018)*seg; }
-    float m=fbm(vec2(ax*1.4-T*9.,q.y*2.+seed)); float body=smoothstep(1.,.1,abs(q.y)/.95)*m; vec3 c=mix(vec3(.62,.5,1.),vec3(1),clamp(g*.4,0.,1.)); float a=clamp(g*.5+body*.55+tip*.5,0.,1.)*env; a*=smoothstep(1.4,.9,abs(q.y)); o=vec4(c*a*1.05,a*.75);`),
-  // cristal: agulhas facetadas que brotam ao longo da linha
-  4: BEAM(`o=vec4(0); for(int L=0;L<3;L++){ float k=float(L); float fx=q.x*(2.1-k*.35)+k*.4+seed; float id=floor(fx); vec2 h=hash2(vec2(id,k+seed)); float ix=abs((id+.5-k*.4-seed)/(2.1-k*.35)); float a0=smoothstep(ix/(mx+1.5)*.45,ix/(mx+1.5)*.45+.08,t)*(1.-smoothstep(.6,.95,t));
-      float sg=h.x>.5?1.:-1.; float H=(.5+.65*h.y)*a0; float yy=(q.y*sg+.3)/max(H+.3,.01); float cx=fract(fx)-.5+(h.y-.5)*.5*yy; float w=.3*min(1.,(1.-yy)*2.4); float m=smoothstep(.02,-.02,abs(cx)-w)*step(0.,yy)*step(yy,1.)*step(.02,H)*step(ix,mx-.6);
-      vec3 c=C*(cx<-.04?1.15:.55)+vec3(.5)*smoothstep(.05,.0,abs(cx+.04))+vec3(.35)*smoothstep(.6,1.,yy); c=mix(c,C*.3,smoothstep(.07,.0,w-abs(cx))*.6); o=over(pm(c,m*.95),o); }
-    float gl=exp(-abs(q.y)*3.5)*env; o+=vec4(C*.8+.2,.6)*gl*(.35+.65*tip)*(1.-o.a*.6);`),
+  // jato de fogo turbulento
+  0: BEAM(`vec2 c=vec2(ax*1.15-T*8.5,q.y*1.7+seed); vec2 w=vec2(fbm(c*1.3),fbm(c*1.3+5.2))-.45; float n=fbm(c+w*1.7); float rg=1.-abs(n*2.-.95); float W=(.5+.42*tip+.24*(n-.4))*(1.-.35*smoothstep(.45,1.,t)); float y=abs(q.y+.3*w.x)/W; float h=(pow(rg,1.8)*.95+n*.3)*(1.15-.6*y*y)-.3-smoothstep(.75,1.7,y)+tip*.35; h-=smoothstep(.5,1.,t)*.75;
+    float a=smoothstep(.04,.32,h)*env; vec3 k=mix(vec3(.35,.015,.01),vec3(.96,.17,.01),smoothstep(.04,.26,h)); k=mix(k,vec3(1.,.53,.05),smoothstep(.26,.5,h)); k=mix(k,vec3(1.1,.84,.28),smoothstep(.5,.85,h)); float gl=exp(-q.y*q.y*2.2)*env*(1.-t); o=vec4(k*a+vec3(1.,.25,.02)*gl*.35*(1.-a),max(a*.95,gl*.3));`),
+  // torrente com relevo, crista e espuma
+  1: BEAM(`float wv=.14*sin(ax*2.3-T*9.+seed)+.07*sin(ax*5.1-T*13.); float y=q.y+wv; float W=.52+.34*tip+.1*noise(vec2(ax*3.-T*8.,seed)); W*=1.-.6*smoothstep(.5,1.,t); vec2 c=vec2(ax*1.6-T*8.,y*2.6); float n=fbm(c),nx=fbm(c+vec2(.12,0.)),ny=fbm(c+vec2(0.,.12)); float u=y/W; vec3 N=normalize(vec3((n-nx)*5.,(n-ny)*5.+u*.9,.75)); float df=max(dot(N,normalize(vec3(-.35,.75,.55))),0.); float sp=pow(max(dot(reflect(vec3(0.,0.,-1.),N),normalize(vec3(-.35,.75,.55))),0.),20.);
+    float a=smoothstep(1.06,.9,abs(u)+.22*(n-.45))*env; vec3 k=mix(vec3(.0,.1,.5),vec3(.03,.55,1.),df*1.1); k+=vec3(.1,.5,.6)*pow(abs(u),3.)*.6; k+=sp*vec3(.9,1.,1.); float bb=1.-smoothstep(.0,.4,voro(vec2(ax*4.-T*14.,y*7.),T).y); float fo=smoothstep(.62,.98,abs(u)+.4*(n-.45)+tip*.7); k=mix(k,vec3(.94,1.,1.),clamp(fo*(.6+.5*bb),0.,1.)); o=vec4(k*a,a*.96); float ms=exp(-q.y*q.y*1.6)*env*.3; o+=vec4(vec3(.2,.65,1.)*ms,ms*.5)*(1.-o.a);`),
+  // ruptura: lajes erguidas por uma fenda de lava
+  2: BEAM(`float jag=.2*sin(q.x*1.7+seed)+.25*(noise(vec2(q.x*2.4,seed))-.5); float y=q.y+jag; vec4 v=voro(vec2(q.x*2.1,y*2.5)+seed,1.); float h=hash(v.zw+.7); float op=(1.-smoothstep(.55,1.,t)); float d=abs(y)+.32*(h-.5); float W=.74*reach; float in1=smoothstep(W,W-.08,d)*env; float hot=smoothstep(.75,.0,abs(y)); float gap=(.03+.2*hot*hot)*(.35+.65*op); float slab=smoothstep(gap,gap+.03,v.x);
+    float lift=smoothstep(gap,gap+.2,v.x); vec2 g=vec2(noise(vec2(q.x*2.1,y*2.5)*3.+h*9.),h); vec3 k=mix(vec3(.2,.12,.08),vec3(.72,.5,.33),g.x*.6+h*.45)*(.55+.6*lift); k=mix(k,vec3(.3,.6,.14)*(.6+.7*g.x),step(.66,h)*smoothstep(.1,.35,abs(y))); k+=vec3(1.,.85,.6)*smoothstep(.1,.02,abs(v.x-gap-.05))*.22; k+=vec3(1.,.3,.04)*hot*.1*op; vec3 lv=mix(vec3(.95,.14,.01),vec3(1.4,.95,.35),smoothstep(gap,.0,v.x)*hot)*(.7+.6*fbm(vec2(q.x*3.-T*2.,y*4.))); k=mix(lv,k,slab); o=vec4(k*in1,in1*.97);
+    float fl=pow(fbm(vec2(q.x*3.5,q.y*1.6-T*3.5)),1.6)*exp(-abs(y)*2.4)*env*op; o+=vec4(vec3(1.,.42,.07)*fl*.8,fl*.25); float du=fbm(q*2.6-vec2(T,T*.6))*smoothstep(1.4,.5,abs(q.y))*env*.5*tip; o=over(o,pm(vec3(.62,.5,.38),du));`),
+  // vento: cilindro de rajadas, com frente e verso
+  3: BEAM(`float W=(.62+.2*tip)*(1.+.12*sin(ax*2.-T*8.)); float u=q.y/W; o=vec4(0); if(abs(u)<1.){ float an=asin(u); for(int i=0;i<2;i++){ float s=i==0?1.:-1.; float A=(i==0?an:3.1416-an); float ph=A*1.1+ax*1.5*1.-T*15.; float n=fbm(vec2(ax*.55-T*7.,ph*.9+seed)); float st=smoothstep(.42,.75,fbm(vec2(ax*.8-T*11.,ph*2.4))*.75+n*.4); float rb=pow(.5+.5*sin(ph*1.6+n*3.),5.); float d=clamp(st*.75+rb*.9,0.,1.)*smoothstep(1.,.8,abs(u)); float lt=i==0?.62+.38*cos(an+.7):.42; vec4 L=vec4(mix(vec3(.4,.32,.88),vec3(1.12,1.1,1.2),lt*d)*d,d*.9)*env; o=i==0?L:over(o,L); } }
+    float gl=exp(-q.y*q.y*3.)*env; o+=vec4(vec3(.62,.5,1.)*gl*.38,gl*.25)*(1.-o.a*.7);`),
+  // cristal: agulhas lapidadas brotando de um veio de luz
+  4: BEAM(`float gl=exp(-abs(q.y)*4.2)*env; o=vec4((C*1.1+.12)*gl,gl*.75); for(int L=0;L<4;L++){ float k=float(L); float dn=1.25+.18*k; float fx=q.x*dn+k*.37+seed; float id=floor(fx); vec2 h=hash2(vec2(id,k+seed)); float ix=abs((id+.5-k*.37-seed)/dn); float s0=ix/(mx+1.5)*.42; float gr=clamp((t-s0)*9.,0.,1.); float gb=gr-1.; gr=1.+2.7*gb*gb*gb+1.7*gb*gb; gr*=1.-smoothstep(.72,1.,t); float sg=mod(id+k,2.)<.5?1.:-1.; float ln=(h.x-.5)*.95; vec2 v=vec2((fract(fx)-.5-(h.y-.5)*.4)/dn,(q.y+.1*sg)*sg); v=rot(ln)*v; float H=(.62+.5*h.y)*gr, w=(.1+.05*h.x)*min(gr,1.); float d=max(abs(v.x)-w,max(v.y-H+abs(v.x)*2.1,-v.y-.12)); float m=smoothstep(.012,-.012,d)*step(ix,mx-.4)*step(.05,gr);
+      float fc=v.x<-w*.3?0.:v.x<w*.45?1.:2.; float en=.5+.5*sin(v.y*7.+fc*2.1+h.x*20.+T*2.); vec3 c=C*(fc<.5?1.05:fc<1.5?.62:.3)*(.65+.7*en); c+=vec3(.9)*smoothstep(.014,.0,abs(v.x+w*.3))*.75+C*.5*smoothstep(.45,.0,v.y); c+=vec3(1.)*smoothstep(.0,.3,en-.78)*.6*step(fc,.5); c+=vec3(.7)*smoothstep(H-.16,H,v.y)*.45; c=mix(c,C*.18,smoothstep(-.02,.0,d)*.6); o=over(pm(c,m),o); }`),
 };
 
 const BURST = (body) => HEAD + LIB + `
@@ -389,7 +385,7 @@ export const BURST_FS = {
 };
 
 // 6: raios de luz; 10 a 21: animação de cada forma
-Object.assign(BURST_FS, Object.fromEntries(Object.entries(SIGNATURES).map(([k, b]) => [k, BURST(b)])), {
+Object.assign(BURST_FS, Object.fromEntries(Object.entries(SIGNATURES).map(([k, b]) => [k, signature(HEAD, LIB, b)])), {
   6: BURST(`float n=noise(vec2(a*4.+seed+T*.4,seed))*.6+noise(vec2(a*11.-T*.6,seed+5.))*.5; float k=pow(clamp(n,0.,1.),2.2)*smoothstep(1.,.1,r/max(R*1.15,.01))*fade; vec3 c=mix(C,vec3(1),k*.7); float co=exp(-r*8.)*fade*.3; o=vec4(c*(k*1.1+co),k*.35+co*.2);`),
 });
 

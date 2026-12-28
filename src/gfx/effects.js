@@ -26,9 +26,23 @@ export class Effects {
   ring(x, y, c, s0, s1, life = 0.45, a = 0.9) { this.emit({ x, y, k: PT.ring, c, s0, s1, life, a, glow: true, drag: 0 }); }
   glow(x, y, c, s, life = 0.35, a = 0.9) { this.emit({ x, y, c, s0: s, s1: s * 1.3, life, a, glow: true, drag: 0 }); }
 
-  crowded() { return this.r.fx.length > 12; } // muitas explosões juntas: poupa os adornos
+  hush = -1; // durante uma fusão, só as figuras dela aparecem
+  crowded() { return this.r.fx.length > 9; } // muitas explosões juntas: poupa os adornos
   // animação própria da forma atual do elemento (nunca se repete entre formas)
-  signature(el, x, y, size, dur = 1) { if (el < 4 && !this.crowded()) this.r.addFx({ kind: 'burst', el: 10 + el * 3 + this.forms[el], x, y, w: size, h: size, dur, e0: 0, color: COLORS[el] }); }
+  // blast: false = a energia termina sugada pela peça criada; true = explode e se desfaz
+  signature(el, x, y, size, dur = 1, blast = false) { if (el < 4 && !this.crowded()) this.r.addFx({ kind: 'burst', el: 10 + el * 3 + this.forms[el], x, y, w: size, h: size, dur, e0: blast ? 1 : 0, color: COLORS[el] }); }
+  // desenha uma vez, fora da tela, os efeitos da fase: evita engasgo na primeira explosão
+  warm() {
+    const f = { x: -200, y: -200, w: 2, h: 2, dur: 0.05, rot: 0, e0: 1, e1: 1, color: [1, 1, 1] };
+    for (let e = 0; e < 4; e++) { this.r.addFx({ ...f, kind: 'burst', el: 10 + e * 3 + this.forms[e] }); this.r.addFx({ ...f, kind: 'beam', el: e }); }
+    this.r.addFx({ ...f, kind: 'beam', el: 4 }); this.r.addFx({ ...f, kind: 'burst', el: 4 }); this.r.addFx({ ...f, kind: 'bolt' });
+  }
+  // energia correndo pelas peças combinadas
+  streak(el, x, y, dx, dy, s, n = 1) {
+    const c = COLORS[el]; this.many(9 * n, (i) => { const d = i % 2 ? 1 : -1, v = R(5, 11) * s * d; return { x: x + dx * R(-0.6, 0.6) * s + dy * R(-0.22, 0.22) * s, y: y + dy * R(-0.6, 0.6) * s + dx * R(-0.22, 0.22) * s, vx: dx * v, vy: dy * v, drag: 5, k: PT.spark, align: true, c: [1, 1, 1], c1: c, s0: R(0.45, 0.85) * s, s1: 0.1 * s, life: R(0.25, 0.45), glow: true, a: 0.9 }; });
+  }
+  // energia convergindo antes do impacto
+  gather(el, x, y, s) { this.many(16, (i, n) => { const a = (i / n) * 6.28 + R(-0.2, 0.2), d = R(1.6, 2.6) * s, l = R(0.16, 0.26); return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: (-Math.cos(a) * d) / l, vy: (-Math.sin(a) * d) / l, drag: 0, k: PT.spark, align: true, c: COLORS[el], s0: 0.6 * s, s1: 0.2 * s, life: l, glow: true }; }); }
   rays(x, y, c, size, dur = 0.7) { if (this.crowded()) return; this.r.addFx({ kind: 'burst', el: 6, x, y, w: size, h: size, dur, e0: 0, color: c }); }
   punch(z) { if (!this.calm) this.r.zoom = Math.max(this.r.zoom, z); }
   aura(c, a) { if (a > this.r.edge[3]) this.r.edge = [...c, a]; }
@@ -90,8 +104,11 @@ export class Effects {
 
   created(el, x, y, s) {
     if (el > 3) this.r.addFx({ kind: 'burst', el: 4, x, y, w: 4 * s, h: 4 * s, dur: 0.9, e0: 0 }); // prisma: os quatro juntos
-    else { this.signature(el, x, y, 4.4 * s, 1.05); this.pop(el, x, y, s, 0.8); }
-    this.glow(x, y, COLORS[el], 2.2 * s, 0.35, 0.4);
+    else {
+      this.gather(el, x, y, s); this.signature(el, x, y, 4.6 * s, 1.25); this.pop(el, x, y, s, 0.45); this.r.wave(x, y, 8, 520, 0.5); this.shake(4); this.punch(0.012);
+      this.many(14, (i, n) => { const a = (i / n) * 6.28 + 0.4; return { x: x + Math.cos(a) * 1.5 * s, y: y + Math.sin(a) * 1.5 * s, vx: -Math.cos(a) * 5.5 * s, vy: -Math.sin(a) * 5.5 * s, drag: 0.4, swirl: 4, k: PT.star, c: COLORS[el], s0: 0.42 * s, s1: 0.1 * s, life: 0.3, glow: true, delay: 0.95 + i * 0.006 }; }); // sugada final
+    }
+    if (el > 3) this.glow(x, y, COLORS[el], 2.2 * s, 0.35, 0.4);
   }
 
   // varredura de linha/coluna
@@ -117,8 +134,8 @@ export class Effects {
   }
 
   bomb(el, x, y, s, r) {
-    this.r.addFx({ kind: 'burst', el, x, y, w: (r * 2 + 2.4) * s, h: (r * 2 + 2.4) * s, dur: el === 2 ? 0.95 : 0.8, rot: 0, e0: 0 });
-    const bc = COLORS[Math.min(el, 5)]; this.signature(el, x, y, (r * 2 + 3.4) * s, 1.05); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
+    if (el > 3) this.r.addFx({ kind: 'burst', el: 4, x, y, w: (r * 2 + 2.4) * s, h: (r * 2 + 2.4) * s, dur: 0.8, rot: 0, e0: 0 });
+    const bc = COLORS[Math.min(el, 5)]; if (this.r.time > this.hush) this.signature(el, x, y, Math.min(r * 2 + 3.2, 7.5) * s, 1.05, true); this.many(10 + r * 8, (i, n) => { const a = (i / n) * 6.28 + R(-0.15, 0.15), v = R(7, 13) * (0.7 + r * 0.3) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3.2, k: PT.spark, align: true, c: [1, 1, 1], c1: bc, s0: R(0.6, 1.1) * s, s1: 0.1 * s, life: R(0.35, 0.6), glow: true, a: 0.85 }; }); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
     if (el === 3 && this.forms[3] === 1) for (let i = 0; i < 5; i++) { const a = R(0, 6.28); this.bolt(x, y, x + Math.cos(a) * (r + 1) * s, y + Math.sin(a) * (r + 1) * s, s, [0.8, 0.7, 1]); }
     this.r.wave(x, y, 9 + r * 4, 520 + r * 120, 0.6 + r * 0.12); this.shake(7 + r * 4); this.glow(x, y, COLORS[Math.min(el, 5)], (r * 2 + 2) * s, 0.3, 0.45);
     for (let i = 0; i < 2 + r; i++) this.pop(el, x + R(-r, r) * 0.6 * s, y + R(-r, r) * 0.6 * s, s, 1.2);
@@ -142,7 +159,8 @@ export class Effects {
   fusion(a, b, x, y, s) {
     const key = [a, b].sort().join(''), sp = 3.2 * s; 
     // as animações dos dois elementos lado a lado; iguais: uma só, enorme
-    if (a === b) this.signature(a, x, y, 8.5 * s, 1.3); else { this.signature(a, x - 1.3 * s, y, 5.6 * s, 1.25); this.signature(b, x + 1.3 * s, y, 5.6 * s, 1.25); } this.punch(0.035);
+    this.gather(a, x, y, s * 1.6); this.gather(b, x, y, s * 1.3); this.hush = this.r.time + 0.9;
+    if (a === b) this.signature(a, x, y, 7.6 * s, 1.4, true); else { this.signature(a, x - 1.25 * s, y, 5.6 * s, 1.35, true); this.signature(b, x + 1.25 * s, y, 5.6 * s, 1.35, true); } this.punch(0.035);
     const cloud = (c, n, k = PT.smoke, o = {}) => this.many(n, () => { const an = R(0, 6.28), v = R(1, 6) * s; return { x: x + R(-0.5, 0.5) * s, y: y + R(-0.5, 0.5) * s, vx: Math.cos(an) * v, vy: Math.sin(an) * v - s, drag: 1.6, k, c, s0: 0.8 * s, s1: 2.6 * s, life: R(0.8, 1.5), a: 0.4, vr: R(-1.5, 1.5), rot: R(0, 6), ...o }; });
     if (key === '00') this.many(70, (i) => { const an = i * 2.4; return { x: x + Math.cos(an) * R(0, 3) * s, y: y + 3 * s, vx: R(-1, 1) * s, vy: R(-14, -5) * s, drag: 1.2, k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.1, 0], s0: R(0.5, 1.1) * s, life: R(0.6, 1.2), glow: true, a: 0.5, delay: R(0, 0.4) }; }); // inferno
     else if (key === '11') this.many(80, () => ({ x: x - 5 * s, y: y + R(-3, 3) * s, vx: R(8, 17) * s, vy: R(-4, 1) * s, g: 5 * s, drag: 0.5, k: pick([PT.drop, PT.bubble]), align: true, c: pick(PAL[1]), s0: R(0.15, 0.5) * s, life: R(0.7, 1.2), delay: R(0, 0.35) })); // tsunami
