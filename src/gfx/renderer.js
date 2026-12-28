@@ -20,6 +20,7 @@ export const TILES = {};
     lava1: ['lava', 0, 1, true], lava2: ['lava', 0, 2, true],
     rune1: ['rune', 0, 1, true], rune2: ['rune', 0, 2, true],
     ice1: ['ice', 0, 1, false], ice2: ['ice', 0, 2, false], ice3: ['ice', 0, 3, false],
+    hammer: ['hammer', 0, 0, false], medal0: ['medal', 0, 0, false], medal1: ['medal', 0, 1, false], medal2: ['medal', 0, 2, false], medal3: ['medal', 0, 3, false], medal4: ['medal', 0, 4, false],
     stone1: ['stone', 0, 1, false], stone2: ['stone', 0, 2, false], stone3: ['stone', 0, 3, false],
   });
 }
@@ -55,6 +56,8 @@ class Batch {
   }
 }
 
+const PLATES = [0, 1, 2, 3].map((w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -78,8 +81,9 @@ export class Renderer {
     const pend = [];
     const mk = (fs, vs = SH.QUAD_VS) => { const p = this.compile(vs, fs); pend.push(p); return p; };
     const all = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, mk(v)]));
-    this.tileP = all(SH.TILE_FS); this.beamP = all(SH.BEAM_FS); this.burstP = all(SH.BURST_FS); this.boltP = mk(SH.BOLT_FS);
-    this.bgP = mk(SH.BG_FS); this.copyP = mk(SH.COPY_FS); this.brightP = mk(SH.BRIGHT_FS); this.blurP = mk(SH.BLUR_FS); this.postP = mk(SH.POST_FS);
+    this.tileP = all(SH.TILE_FS); this.beamP = all(SH.BEAM_FS); this.burstP = all(SH.BURST_FS); this.boltP = mk(SH.BOLT_FS); pend.length = 0; // efeitos: conferidos no primeiro uso (warm)
+    pend.push(...Object.values(this.tileP)); this.noiseP = mk(SH.NOISE_FS); this.partP = mk(SH.PART_FS);
+    this.bgP = mk(SH.BG_FS); this.copyP = mk(SH.COPY_FS); this.layP = mk(SH.LAYER_FS); this.brightP = mk(SH.BRIGHT_FS); this.blurP = mk(SH.BLUR_FS); this.postP = mk(SH.POST_FS);
     this.batchP = mk(SH.BATCH_FS, SH.BATCH_VS);
     pend.forEach((p) => this.link(p));
 
@@ -94,10 +98,43 @@ export class Renderer {
       // v invertido: o mundo tem y para baixo e o atlas y para cima
       this.uv[n] = [(x + e) / COLS, (y + 1 - e) / ROWS, (x + 1 - e) / COLS, (y + e) / ROWS];
     });
-    this.partTex = this.texFromCanvas(particleSheet());
-    this.puv = Array.from({ length: 16 }, (_, i) => { const x = i % 4, y = i >> 2; return [x / 4, y / 4, (x + 1) / 4, (y + 1) / 4]; });
+    this.noise = this.bakeNoise();
+    this.partTex = this.bakeParticles();
+    this.puv = Array.from({ length: 32 }, (_, i) => { const x = i % 8, y = i >> 3, m = 0.5 / PCELL; return [(x + m) / 8, (y + m) / 4, (x + 1 - m) / 8, (y + 1 - m) / 4]; });
     this.trayTex = null;
     this.drawTiles(0, true);
+  }
+
+  // placa do cenário: carrega uma vez; até lá (ou se falhar) fica uma cor lisa
+  plate(w) {
+    const P = (this.plates ??= []); if (P[w]) return P[w];
+    const gl = this.gl, flat = (c) => { const t = this.tex(1, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([...c, 255])); return t; };
+    const e = (P[w] = { c: flat([[96, 120, 130], [8, 70, 95], [150, 125, 150], [50, 22, 18]][w]), d: flat([204, 204, 204]) });
+    const load = (url, k) => new Promise((ok) => { const im = new Image(); im.onerror = ok; im.onload = () => { const t = this.tex(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.deleteTexture(e[k]); e[k] = t; ok(); }; im.src = url; });
+    e.ready = Promise.all([load(PLATES[w][0], 'c'), load(PLATES[w][1], 'd')]); return e;
+  }
+
+  // ruído 3D usado por todos os volumes (64³, ladrilhável)
+  bakeNoise() {
+    const gl = this.gl, N = 64, tx = gl.createTexture(), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_3D, tx);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); const u = this.use(this.noiseP);
+    for (let z = 0; z < N; z++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tx, 0, z); gl.uniform1f(u.Z, (z + 0.5) / N); this.full(u); }
+    gl.deleteFramebuffer(fb); return tx;
+  }
+  bakeParticles() {
+    const gl = this.gl, t = this.target(PCELL * 8, PCELL * 4), u = this.use(this.partP); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.bindFx(u, null);
+    SHEET.forEach((k, i) => { gl.viewport((i % 8) * PCELL, (i >> 3) * PCELL, PCELL, PCELL); gl.uniform1i(u.K, k); gl.uniform1f(u.seed, 1.7 + i * 2.3); this.full(u); });
+    gl.deleteFramebuffer(t.fb); return t.tex;
+  }
+  // texturas comuns aos efeitos: cena atrás (refração) e ruído 3D
+  bindFx(u, scene) {
+    const gl = this.gl;
+    if (u.S !== undefined) { this.bind(scene ?? null, 1); gl.uniform1i(u.S, 1); }
+    if (u.N3 !== undefined) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, this.noise); gl.uniform1i(u.N3, 2); }
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   compile(vs, fs) {
@@ -144,9 +181,10 @@ export class Renderer {
     const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
     if (this.scene?.w === cw && this.scene?.h === ch) return;
     this.canvas.width = cw; this.canvas.height = ch;
-    [this.scene, this.bgT, this.b1, this.b1t, this.b2, this.b2t].forEach((t) => this.free(t));
+    [this.scene, this.vol, this.back, this.bgT, this.b1, this.b1t, this.b2, this.b2t].forEach((t) => this.free(t));
     this.scene = this.target(cw, ch, this.hdr);
-    const k = Math.min(1, 860 / Math.max(w, h)) * Math.min(1, this.quality + 0.15); // cenário em baixa: barato e com ar de profundidade
+    this.vol = this.target(cw / 2, ch / 2, this.hdr); this.back = this.target(cw / 2, ch / 2);
+    const k = Math.min(dpr, 1300 / Math.max(w, h)) * Math.min(1, this.quality + 0.15);
     this.bgT = this.target(w * k, h * k); this.bgFresh = false;
     this.b1 = this.target(cw / 4, ch / 4); this.b1t = this.target(cw / 4, ch / 4);
     this.b2 = this.target(cw / 12, ch / 12); this.b2t = this.target(cw / 12, ch / 12);
@@ -163,14 +201,30 @@ export class Renderer {
     const gl = this.gl; gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlas.fb); gl.bindVertexArray(this.qvao);
     NAMES.forEach((n, i) => {
       const [sh, S, V, anim] = TILES[n];
-      if (!all && (!anim || i % 2 !== phase)) return;
+      if (!all && (!anim || i % 3 !== phase)) return;
       const u = this.use(this.tileP[/^\d/.test(n) ? sh + this.forms[+n[0]] : sh]);
       gl.viewport((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE);
-      gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
+      this.bindFx(u, null); gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     });
   }
 
+  // peças grandes e animadas da abertura: folha própria, uma parte por quadro
+  drawBig() {
+    const L = ['prism', '0_0', '1_0', '2_0', '3_0'], F = [0, 0, 0, 1, 1], Z = 320, gl = this.gl, first = !this.bigT;
+    if (first) { this.bigT = this.target(Z * 5, Z); this.big = L.map((_, i) => [(i + 1 / Z) / 5, 1 - 1 / Z, (i + 1 - 1 / Z) / 5, 1 / Z]); }
+    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.bigT.fb);
+    L.forEach((n, i) => { if (!first && i !== (this.frame * 2) % 5 && i !== (this.frame * 2 + 1) % 5) return; const [sh, s, V] = TILES[n], u = this.use(this.tileP[i ? sh + F[i] : sh]); gl.viewport(i * Z, 0, Z, Z); this.bindFx(u, null); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, s); this.full(u); });
+  }
+  // desenha uma peça avulsa em tamanho grande (mapa, telas)
+  still(name, size = 320, forms = this.forms) {
+    const gl = this.gl, [sh, S, V] = TILES[name], t = this.target(size, size), u = this.use(this.tileP[/^\d/.test(name) ? sh + forms[+name[0]] : sh]), px = new Uint8Array(size * size * 4);
+    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, size, size); this.bindFx(u, null); gl.uniform1f(u.T, 3.2); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S); this.full(u);
+    gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px); this.free(t);
+    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), im = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = ((size - 1 - y) * size + x) * 4, d = (y * size + x) * 4, a = px[s + 3]; if (a) { for (let k = 0; k < 3; k++) im.data[d + k] = Math.min(255, (px[s + k] * 255) / a); im.data[d + 3] = a; } }
+    g.putImageData(im, 0, 0); return c.toDataURL();
+  }
   setForms(f) { this.forms = f; this.drawTiles(0, true); }
 
   // Extrai um tile como imagem para usar na interface (HTML)
@@ -197,10 +251,13 @@ export class Renderer {
   wave(x, y, strength = 26, speed = 620, dur = 0.7) { if (this.waves.length < 8) this.waves.push({ x, y, s: strength, v: speed, t: 0, dur }); }
   addFx(f) { if (this.fx.length < 60) this.fx.push({ t: 0, seed: Math.random() * 50, ...f }); }
 
-  drawFx(f) {
+  soft(f) { return f.kind !== 'bolt' && SH.SOFT[f.kind].has(f.el); }
+  drawFx(f, tgt) {
     const gl = this.gl, k = f.t / f.dur; if (k < 0) return;
     const P = f.kind === 'beam' ? this.beamP[f.el] : f.kind === 'burst' ? this.burstP[f.el] : this.boltP;
-    const u = this.use(P);
+    if (!P.u) this.link(P);
+    const u = this.use(P); this.bindFx(u, this.back.tex);
+    if (u.ir) gl.uniform2f(u.ir, 1 / tgt.w, 1 / tgt.h); if (u.U) gl.uniform1f(u.U, (Math.min(f.w, f.h) / 2) * (tgt.w / this.W)); if (u.D) gl.uniform3fv(u.D, f.color2 ?? f.color);
     gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.t, k); gl.uniform1f(u.seed, f.seed);
     if (u.E) gl.uniform2f(u.E, f.e0, f.e1 ?? 0);
     if (u.C) gl.uniform3fv(u.C, f.color);
@@ -222,11 +279,12 @@ export class Renderer {
 
   render(dt, fill) {
     const gl = this.gl; this.time += dt; this.frame++;
-    this.drawTiles(this.frame % 2);
+    if (this.showBig) this.drawBig(); this.drawTiles(this.frame % 3);
     // cenário (30 fps bastam)
     if (this.frame % 2 || !this.bgFresh) {
       this.to(this.bgT); const u = this.use(this.bgP); const b = this.bg;
-      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.full(u); this.bgFresh = true;
+      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);
+      const A = this.plate(b.a), B = this.plate(b.b); [['PA', A.c], ['PB', B.c], ['DA', A.d], ['DB', B.d]].forEach(([n, t], i) => { this.bind(t, 3 + i); gl.uniform1i(u[n], 3 + i); }); gl.activeTexture(gl.TEXTURE0); this.full(u); this.bgFresh = true;
     }
     this.to(this.scene); this.bind(this.bgT.tex); this.full(this.use(this.copyP));
 
@@ -241,14 +299,20 @@ export class Renderer {
       b.flush();
     };
     if (this.trayTex) { const [x, y, w, h] = this.tray; this.sprites.add(x + w / 2, y + h / 2, w, h, [0, 0, 1, 1], 1, 1, 1, 1); batch(this.sprites, this.trayTex, 'flat'); }
-    fill(this.sprites, this.partA, this.partG, (name) => batch(this.sprites, this.atlas.tex, name || 'sprite'));
+    fill(this.sprites, this.partA, this.partG, (name) => batch(this.sprites, name === 'big' ? this.bigT.tex : this.atlas.tex, !name || name === 'big' ? 'sprite' : name));
     batch(this.sprites, this.atlas.tex, 'sprite');
     batch(this.partA, this.partTex, 'flat');
     if (this.fx.length) {
-      gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE);
-      const under = (f) => f.kind === 'burst' && f.el === 6; // raios de luz ficam por baixo das explosões
-      for (const f of this.fx) if (under(f)) this.drawFx(f);
-      for (const f of this.fx) if (!under(f)) this.drawFx(f);
+      const soft = this.fx.filter((f) => this.soft(f)), under = (f) => f.kind === 'burst' && f.el === 6; // feixes de luz por baixo
+      const comp = () => { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE); };
+      if (soft.length) { // volumes em meia resolução: são macios por natureza e custam 1/4
+        this.to(this.vol); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const f of soft) this.drawFx(f, this.vol);
+        this.to(this.scene); comp(); const u = this.use(this.layP); this.bind(this.vol.tex); gl.uniform1i(u.X, 0); this.full(u);
+      }
+      const crisp = this.fx.filter((f) => !soft.includes(f));
+      if (crisp.some((f) => !under(f) && f.kind !== 'bolt')) { gl.disable(gl.BLEND); this.to(this.back); const u = this.use(this.copyP); this.bind(this.scene.tex); gl.uniform1i(u.X, 0); this.full(u); this.to(this.scene); }
+      comp(); for (const f of crisp) if (under(f)) this.drawFx(f, this.scene);
+      for (const f of crisp) if (!under(f)) this.drawFx(f, this.scene);
     }
     batch(this.partG, this.partTex, 'glow');
     gl.disable(gl.BLEND);
@@ -275,29 +339,8 @@ export class Renderer {
   }
 }
 
-// Folha 4x4 de partículas brancas (coloridas por instância)
+// Folha 8x4 de partículas em tons de cinza (coloridas por instância)
 export const PT = { glow: 0, spark: 1, flame: 2, drop: 3, bubble: 4, shard: 5, shard2: 6, leaf: 7, wisp: 8, ring: 9, smoke: 10, star: 11, feather: 12, paper: 13, dot: 14, ice: 15 };
-function particleSheet() {
-  const c = document.createElement('canvas'); c.width = c.height = PCELL * 4; const g = c.getContext('2d');
-  const at = (i, fn) => { g.save(); g.beginPath(); g.rect((i % 4) * PCELL, (i >> 2) * PCELL, PCELL, PCELL); g.clip(); g.translate(((i % 4) + 0.5) * PCELL, ((i >> 2) + 0.5) * PCELL); g.scale(PCELL / 2, PCELL / 2); fn(); g.restore(); };
-  const rad = (r, stops) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(([o, a]) => gr.addColorStop(o, `rgba(255,255,255,${a})`)); return gr; };
-  const poly = (pts, f) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = f; g.fill(); };
-  const soft = (r, stops) => { g.fillStyle = rad(r, stops); g.fillRect(-1, -1, 2, 2); };
-  at(0, () => soft(1, [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]]));
-  at(1, () => { g.scale(0.16, 0.95); soft(1, [[0, 1], [0.4, 0.8], [1, 0]]); });
-  at(2, () => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.32 * Math.sqrt(i / 9); g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.scale(0.55, 0.55); soft(1, [[0, 0.5], [0.5, 0.25], [1, 0]]); g.restore(); } });
-  at(3, () => { g.beginPath(); g.moveTo(0, -0.85); g.bezierCurveTo(0.12, -0.3, 0.5, 0, 0.5, 0.35); g.arc(0, 0.35, 0.5, 0, Math.PI); g.bezierCurveTo(-0.5, 0, -0.12, -0.3, 0, -0.85); g.fillStyle = 'rgba(255,255,255,.8)'; g.fill(); g.beginPath(); g.ellipse(-0.18, 0.3, 0.1, 0.2, 0.3, 0, 7); g.fillStyle = '#fff'; g.fill(); });
-  at(4, () => { g.lineWidth = 0.07; g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(0, 0, 0.75, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill(); g.beginPath(); g.ellipse(-0.35, -0.35, 0.2, 0.11, -0.8, 0, 7); g.fillStyle = '#fff'; g.fill(); });
-  at(5, () => { poly([[-0.6, -0.3], [0.1, -0.75], [0.7, -0.1], [0.3, 0.7], [-0.5, 0.45]], '#999'); poly([[-0.6, -0.3], [0.1, -0.75], [0.7, -0.1], [0, 0]], '#fff'); poly([[0, 0], [0.7, -0.1], [0.3, 0.7]], '#666'); });
-  at(6, () => { poly([[0, -0.85], [0.4, 0.2], [0, 0.8], [-0.4, 0.1]], '#fff'); poly([[0, -0.85], [0.4, 0.2], [0, 0.8]], '#888'); });
-  at(7, () => { g.beginPath(); g.moveTo(0, -0.85); g.quadraticCurveTo(0.65, -0.1, 0, 0.85); g.quadraticCurveTo(-0.65, -0.1, 0, -0.85); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 0.05; g.beginPath(); g.moveTo(0, -0.8); g.lineTo(0, 0.8); g.stroke(); });
-  at(8, () => { for (let i = 0; i < 26; i++) { const a = -2.4 + i * 0.13; g.save(); g.translate(Math.cos(a) * 0.62, Math.sin(a) * 0.62); g.scale(0.02 + 0.15 * Math.sin((i / 25) * Math.PI), 0.02 + 0.15 * Math.sin((i / 25) * Math.PI)); soft(1, [[0, 0.8], [1, 0]]); g.restore(); } });
-  at(9, () => { g.fillStyle = rad(1, [[0, 0], [0.7, 0], [0.86, 0.9], [0.9, 1], [1, 0]]); g.fillRect(-1, -1, 2, 2); });
-  at(10, () => { for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.45 * Math.sqrt(i / 14); g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.scale(0.5, 0.5); soft(1, [[0, 0.28], [0.6, 0.14], [1, 0]]); g.restore(); } });
-  at(11, () => { g.save(); g.scale(0.09, 0.95); soft(1, [[0, 1], [1, 0]]); g.restore(); g.save(); g.scale(0.95, 0.09); soft(1, [[0, 1], [1, 0]]); g.restore(); g.scale(0.4, 0.4); soft(1, [[0, 0.9], [1, 0]]); });
-  at(12, () => { g.rotate(0.5); g.beginPath(); g.moveTo(0, -0.85); g.quadraticCurveTo(0.42, -0.3, 0.12, 0.6); g.lineTo(0, 0.9); g.quadraticCurveTo(-0.38, 0, 0, -0.85); g.fillStyle = 'rgba(255,255,255,.9)'; g.fill(); });
-  at(13, () => { g.fillStyle = '#fff'; g.fillRect(-0.5, -0.32, 1, 0.64); });
-  at(14, () => { g.beginPath(); g.arc(0, 0, 0.5, 0, 7); g.fillStyle = '#fff'; g.fill(); });
-  at(15, () => { poly([[-0.3, -0.75], [0.35, -0.5], [0.5, 0.4], [-0.1, 0.8], [-0.5, 0.1]], 'rgba(255,255,255,.75)'); poly([[-0.3, -0.75], [0.35, -0.5], [0, 0.1]], '#fff'); });
-  return c;
-}
+const SHEET = [0, 1, 2, 3, 4, 5, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 10, 10, 10, 2, 2, 5, 5, 5, 7, 12, 15, 15];
+// variações sorteadas para que duas partículas iguais quase nunca apareçam juntas
+export const VARIANTS = { 2: [2, 19, 20], 5: [5, 6, 21, 22, 23], 6: [5, 6, 21, 22, 23], 7: [7, 24], 10: [10, 16, 17, 18], 12: [12, 25], 15: [15, 26, 27] };

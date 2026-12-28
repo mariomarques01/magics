@@ -535,6 +535,17 @@ export class Board {
     if (!this.possibleMoves(1).length) yield* this.shuffle();
   }
 
+  // presente de início de fase: transforma peças comuns em especiais ('h' = linha ou coluna)
+  gift(list) {
+    const free = this.cells.flatMap((c, i) => (c.piece && isElement(c.piece) && !c.piece.special && !c.fog ? [i] : [])), got = [];
+    for (const s of list) {
+      if (!free.length) break; const i = free.splice(Math.floor(this.rng() * free.length), 1)[0], c = this.cells[i];
+      if (s === 'p') c.piece = this.make(PRISM); else c.piece.special = s === 'h' && this.rng() < 0.5 ? 'v' : s;
+      got.push(i);
+    }
+    return got;
+  }
+
   *shuffle() {
     const slots = [];
     this.cells.forEach((c, i) => { if (this.movable(i) && c.piece.type !== RELIC) slots.push(i); });

@@ -136,6 +136,17 @@ test('sons: sem estouro, sem falhas numéricas e com duração razoável', async
   for (const n of Object.keys(SOUNDS)) for (const c of render(n)) {
     let p = 0; for (const v of c) { assert.ok(Number.isFinite(v), n); p = Math.max(p, Math.abs(v)); }
     assert.ok(p > 0.3 && p <= 0.86, `${n}: ${p}`);
-    assert.ok(Math.abs(c[c.length - 1]) < 0.01, `${n} termina com clique`);
+    if (n.startsWith('amb')) { let d = 0; for (let i = 1; i < c.length; i++) d += (c[i] - c[i - 1]) ** 2; assert.ok(Math.abs(c[c.length - 1] - c[0]) < 3.5 * Math.sqrt(d / c.length), `${n}: emenda audível`); } // contínuo: a volta não pode saltar mais que o próprio ruído
+    else assert.ok(Math.abs(c[c.length - 1]) < 0.01, `${n} termina com clique`);
+  }
+});
+
+test('sequência de vitórias: as peças especiais entram sem mexer no resto', () => {
+  for (let n = 0; n < LEVELS.length; n++) {
+    const b = new Board(LEVELS[n], mulberry(n + 5)), before = b.cells.map((c) => c.piece?.id), got = b.gift(['h', 'b', 'p']);
+    assert.equal(new Set(got).size, 3, `fase ${n + 1}`);
+    assert.ok(['h', 'v'].includes(b.cells[got[0]].piece.special)); assert.equal(b.cells[got[1]].piece.special, 'b'); assert.equal(b.cells[got[2]].piece.kind ?? b.cells[got[2]].piece.type ?? b.cells[got[2]].piece.el, PRISM);
+    b.cells.forEach((c, i) => { if (!got.includes(i)) assert.equal(c.piece?.id, before[i]); });
+    assert.ok(b.possibleMoves().length > 0);
   }
 });

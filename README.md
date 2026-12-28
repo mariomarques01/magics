@@ -17,6 +17,8 @@ Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água a
 
 Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. As regras não mudam.
 
+Vitórias seguidas dão peças especiais no começo da fase (varredura, depois bomba, depois prisma). Quando as jogadas acabam, dá para trocar uma ferramenta por mais 5, uma vez por partida.
+
 ### Tabuleiro vivo (primeiro mundo)
 
 A combinação que o jogador faz deixa marca no chão: Terra planta, Água faz poça, Fogo deixa brasa.
@@ -40,7 +42,8 @@ npm run build
 
 - `src/core/`: regras puras, fases e robô de teste
 - `src/core/forms.js`: formas dos elementos por fase
-- `src/gfx/`: WebGL2 próprio, sem engine. Toda a arte e os efeitos são shaders e partículas
+- `src/gfx/`: WebGL2 próprio, sem engine. Peças e efeitos são shaders e partículas; `worlds.js` anima os cenários
+- `src/assets/w*.webp`: cenários 3D já renderizados (cor e profundidade). Para refazer, com o vite na porta 5199 e o Playwright instalado: `node scripts/cenarios/gerar.cjs` (cenas em `placa.js`)
 - `src/view.js`: animação do tabuleiro
 - `src/synth.js`: síntese dos sons
 - `src/audio.js`: mixagem e música

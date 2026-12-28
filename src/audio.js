@@ -3,11 +3,13 @@
 import { save } from './save.js';
 import { SR, SOUNDS, render, room } from './synth.js';
 
-let ctx, sfx, mus, duck, wet, musWet, nextNote = 0, step = 0, world = 0, scene = 'menu', heat = 0, forms = [0, 0, 0, 0];
+let ctx, sfx, mus, amb, ambNow = null, duck, wet, musWet, nextNote = 0, step = 0, world = 0, scene = 'menu', heat = 0, forms = [0, 0, 0, 0];
 const raw = {}, bufs = {}, last = {};
 
 // Prepara as amostras aos poucos, sem travar a abertura do jogo
-const queue = Object.keys(SOUNDS);
+// os sons mais repetidos ganham uma segunda gravação, para não soarem idênticos
+const TWICE = new Set(['fire0', 'fire1', 'fire2', 'water0', 'water1', 'water2', 'earth0', 'earth1', 'earth2', 'air0', 'air1', 'air2', 'crackIce', 'crackStone']);
+const queue = [...Object.keys(SOUNDS).filter((n) => !n.startsWith('amb')), 'amb0', ...[...TWICE].map((n) => n + '~2'), 'amb1', 'amb2', 'amb3'];
 (function prep() { const n = queue.shift(); if (!n) return; raw[n] ??= render(n); setTimeout(prep, 12); })();
 
 const toBuf = ([l, r], rate = SR) => { const b = ctx.createBuffer(2, l.length, rate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); return b; };
@@ -27,16 +29,24 @@ function unlock() {
   const verb = ctx.createConvolver(); verb.buffer = toBuf(room(ctx.sampleRate), ctx.sampleRate); verb.connect(master);
   sfx = G(1, master); wet = G(0.3, verb); sfx.connect(wet);
   duck = G(1, master); mus = G(0.3, duck); musWet = G(0.55, verb); duck.connect(musWet);
-  applyVolumes(); nextNote = ctx.currentTime + 0.12; setInterval(() => safe(schedule), 50);
+  amb = G(0, master); applyVolumes(); ambience(); nextNote = ctx.currentTime + 0.12; setInterval(() => safe(schedule), 50);
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
 }
 const ramp = (p, v, t = 0.05) => p.setTargetAtTime(v, ctx.currentTime, t);
-export function applyVolumes() { if (ctx && !broken) { ramp(sfx.gain, save.sound ? 1 : 0); ramp(mus.gain, save.music ? 0.3 : 0); } }
-export function setMusicWorld(w) { world = w; }
+export function applyVolumes() { if (ctx && !broken) { ramp(sfx.gain, save.sound ? 1 : 0); ramp(mus.gain, save.music ? 0.3 : 0); ramp(amb.gain, save.sound ? 0.2 : 0, 0.3); } }
+// som do lugar, trocado aos poucos quando muda o mundo
+function ambience() {
+  if (!ctx || broken || ambNow?.w === world) return; const t = ctx.currentTime;
+  if (!raw['amb' + world]) { setTimeout(() => safe(ambience), 700); return; } // ainda preparando
+  if (ambNow) { ambNow.g.gain.setTargetAtTime(0, t, 0.8); ambNow.s.stop(t + 5); }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf('amb' + world); s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, 1); s.connect(g); g.connect(amb); s.start(); ambNow = { w: world, s, g };
+}
+export function setMusicWorld(w) { world = w; safe(ambience); }
 export function setScene(s) { scene = s; heat = 0; }
 export function setSoundForms(f) { forms = f; }
 
 function hit(name, { vol = 0.5, semi = 0, at = 0, pan = 0, out = sfx, vary = 0, lp = 0 } = {}) {
+  if (TWICE.has(name) && raw[name + '~2'] && Math.random() < 0.5) name += '~2';
   const t = ctx.currentTime + Math.max(0, at), s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf(name);
   s.playbackRate.value = 2 ** ((semi + (Math.random() * 2 - 1) * vary) / 12); g.gain.value = vol; let n = s;
   if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n.connect(f); n = f; }
@@ -108,12 +118,12 @@ const S = {
   // cada cascata sobe um degrau no acorde e fica mais cheia
   match: (chain, el) => {
     const k = Math.min(chain, 8); heat = Math.min(1, heat + 0.12 + chain * 0.06);
-    [0, 1, 2].forEach((i) => hit('mallet', { semi: tuned(k + i), vol: 0.34, at: i * 0.05, pan: (i - 1) * 0.35 }));
+    [0, 1, 2].forEach((i) => hit('mallet', { semi: tuned(k + i), vol: 0.25, at: i * 0.05, pan: (i - 1) * 0.35 }));
     if (chain > 0) hit('bell', { semi: tuned(k + 1), vol: 0.16 + chain * 0.02, at: 0.1 });
     if (chain > 2) hit('boom', { vol: 0.16 + chain * 0.03, semi: 5 });
-    element(el, Math.min(0.36 + chain * 0.05, 0.6));
+    element(el, Math.min(0.5 + chain * 0.05, 0.75)); // a matéria vem na frente das notas
   },
-  beam: (el) => { dip(0.4); heat = Math.min(1, heat + 0.3); hit('beam' + el, { vol: 0.72, vary: 0.6 }); element(el, 0.35); hit('bell', { semi: tuned(4), vol: 0.14, at: 0.05 }); },
+  beam: (el) => { dip(0.4); heat = Math.min(1, heat + 0.3); hit('beam' + el, { vol: 0.85, vary: 0.8 }); element(el, 0.4); hit('bell', { semi: tuned(4), vol: 0.09, at: 0.05 }); },
   boom: (el) => { dip(0.2, 0.6); heat = Math.min(1, heat + 0.4); hit('boom', { vol: 0.95, vary: 0.8 }); element(el, 0.8); if (el < 4) hit('beam' + el, { vol: 0.4, at: 0.06, semi: -2 }); },
   prism: () => { dip(0.4, 0.8); heat = 1; hit('riser', { vol: 0.4 }); for (let i = 0; i < 10; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i), vol: 0.3, at: i * 0.055, pan: i % 2 ? 0.5 : -0.5 }); },
   fusion: (a, b) => { dip(0.15, 0.8); hit('riser', { vol: 0.25, semi: 7 }); element(a, 0.9); element(b, 0.9, 0.07); [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i), vol: 0.22, at: 0.04 })); },

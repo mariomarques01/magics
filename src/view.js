@@ -19,7 +19,7 @@ export class BoardView {
   constructor(r, fx) { this.r = r; this.fx = fx; this.tasks = []; this.sprites = new Map(); this.cells = []; this.board = null; this.clock = 0; this.pop = 1; }
 
   attach(board, tint) {
-    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = -1; this.hint = null; this.clock = 0;
+    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = -1; this.drag = null; this.hint = null; this.clock = 0;
     this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
@@ -92,15 +92,19 @@ export class BoardView {
   // ---------- fases ----------
   async run(ph) { this.hint = null; return this['do_' + ph.k](ph); }
 
+  // a peça acompanha o dedo e a vizinha cede o lugar
+  dragTo(i, j, k) { this.drag = k > 0.02 ? { i, j, k } : null; }
+
   async do_swap({ a, b, ok }) {
+    const k0 = this.drag?.k ?? 0; this.drag = null;
     const [ax, ay] = this.board.xy(a), [bx, by] = this.board.xy(b);
     // se ok, a lógica já trocou as peças de lugar
     const A = this.sprites.get(this.board.cells[ok ? b : a].piece.id), B = this.sprites.get(this.board.cells[ok ? a : b].piece.id);
     const go = (k) => { A.x = ax + (bx - ax) * k; A.y = ay + (by - ay) * k; B.x = bx + (ax - bx) * k; B.y = by + (ay - by) * k; A.scale = 1 + 0.16 * Math.sin(k * Math.PI); B.scale = 1 - 0.12 * Math.sin(k * Math.PI); };
     A.z = 1; play('swap');
     const trail = (s) => { if (s.type < 4) this.fx.emit({ x: this.px(s.x), y: this.py(s.y), c: COLORS[s.type], s0: this.cs * 0.7, s1: 0, life: 0.25, glow: true, a: 0.35 }); };
-    if (ok) this.tween(0.17, (k) => { go(ease.inOut(k)); trail(A); trail(B); });
-    else { this.tween(0.3, (k) => go(Math.sin(k * Math.PI) * 0.75)); this.at(0.15, () => play('bad')); }
+    if (ok) this.tween(0.17 - k0 * 0.06, (k) => { go(k0 + (1 - k0) * ease.inOut(k)); trail(A); trail(B); });
+    else { this.tween(0.3, (k) => go(Math.max(Math.sin(k * Math.PI) * 0.75, k < 0.5 ? k0 : 0))); this.at(0.15, () => play('bad')); }
     await this.wait(ok ? 0.18 : 0.31); A.z = 0;
   }
 
@@ -148,7 +152,8 @@ export class BoardView {
     }
     for (const p of ev.popups) { // direção do alinhamento a partir das peças do mesmo elemento em volta
       const near = ev.clears.filter((c) => c.piece.type === p.el && !c.t).map((c) => this.board.xy(c.i)), h = near.filter((q) => Math.abs(q[1] - p.y) < 0.3).length, v = near.filter((q) => Math.abs(q[0] - p.x) < 0.3).length;
-      const n = 1 + Math.min(ev.chain, 4) * 0.35; if (h >= v) fx.streak(p.el, this.px(p.x), this.py(p.y), 1, 0, cs, n); if (v >= h) fx.streak(p.el, this.px(p.x), this.py(p.y), 0, 1, cs, n);
+      const n = 1 + Math.min(ev.chain, 4) * 0.35; fx.match(p.el, this.px(p.x), this.py(p.y), cs, h >= v, v >= h, ev.chain);
+      if (h >= v) fx.streak(p.el, this.px(p.x), this.py(p.y), 1, 0, cs, n); if (v >= h) fx.streak(p.el, this.px(p.x), this.py(p.y), 0, 1, cs, n);
     }
     for (const c of ev.clears) if (c.piece.type < 4) this.at(c.t + 0.1, () => this.onCollect?.(['fire', 'water', 'earth', 'air'][c.piece.type], X(c.i), Y(c.i), COLORS[c.piece.type]));
     for (const d of ev.damage) if (!d.hp) this.at(d.t, () => this.onCollect?.(d.kind, X(d.i), Y(d.i), COLORS[Math.min(d.el, 4)]));
@@ -271,10 +276,12 @@ export class BoardView {
     });
     this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * (c.ground ? 0.84 : 1.05), cs * (c.ground ? 0.84 : 1.05), uv['rune' + c.rune], ap, ap, ap, ap); } });
     if (this.selected >= 0) { const [x, y] = B.xy(this.selected), k = 1.5 + 0.08 * Math.sin(T * 8); this.fx.emit({ x: this.px(x), y: this.py(y), k: 9, c: [1, 0.95, 0.6], s0: cs * k, s1: cs * k, life: 0.03, glow: true, a: 0.8 }); }
+    let drag = null; if (this.drag) { const { i, j, k } = this.drag, [ax, ay] = B.xy(i), [bx, by] = B.xy(j); drag = { a: B.cells[i].piece?.id, b: B.cells[j].piece?.id, dx: bx - ax, dy: by - ay, k }; }
     const list = [...this.sprites.values()].sort((a, b) => a.z - b.z);
     for (const s of list) {
       const n = s.type === PRISM ? 'prism' : s.type === RELIC ? 'relic' : s.type + (s.special ?? '_' + (s.id % 3));
       let { scale, x, y, rot } = s;
+      if (drag && (s.id === drag.a || s.id === drag.b)) { const m = s.id === drag.a ? drag.k : -drag.k; x += drag.dx * m; y += drag.dy * m; if (m > 0) scale *= 1.1; }
       if (this.hint?.includes(s.id)) { const w = Math.sin(T * 7); scale *= 1 + 0.07 * Math.abs(w); rot += w * 0.09; }
       if (s.special || s.type === PRISM) scale *= 1.03 + 0.04 * Math.sin(T * 5 + s.id);
       const d = cs * 1.33 * scale; if (d <= 0) continue;
