@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Magics: Reino dos Elementos</title>
+<meta name="claude:search" content="Jogo de combinar três em português com os quatro elementos: fogo, água, terra e ar. O jogador troca peças vizinhas, cria elementos especiais, faz fusões e avança por 100 fases em doze capítulos, com um desafio novo por dia. Visual colorido e cheio de efeitos, no estilo dos puzzles match-3 de celular.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d1c">
+<meta name="description" content="Combine fogo, água, terra e ar em um puzzle cheio de efeitos.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Magics">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icone-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1c2 7 11 9 11 18a11 11 0 0 1-22 0c0-5 3-7 5-11 1 3 2 4 3 4 1-3 2-6 3-11z' fill='%23ff6a1f'/%3E%3Cpath d='M16 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z' fill='%23ffe28a'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-C7sntBTJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CqfU53QU.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="ui">
+  <section id="title" class="screen">
+    <button class="round corner" data-act="settings" aria-label="Opções"><svg><use href="#i-gear"/></svg></button>
+    <h1><span>Magics</span><small>Reino dos Elementos</small></h1>
+    <div class="start"><button id="btn-play" class="btn big">Jogar!</button><p id="title-info"></p><button id="btn-install" class="btn alt" hidden>Instalar jogo</button></div>
+  </section>
+
+  <section id="map" class="screen" hidden>
+    <header class="bar">
+      <button class="round" data-act="title" aria-label="Voltar"><svg><use href="#i-back"/></svg></button>
+      <div id="world-name" class="ribbon"></div>
+      <div class="stars-total"><svg><use href="#i-star"/></svg><b id="star-total">0</b></div>
+      <button class="round" data-act="settings" aria-label="Opções"><svg><use href="#i-gear"/></svg></button>
+    </header>
+    <div id="map-scroll"><div id="map-in"></div></div>
+    <div class="map-foot"><button id="btn-daily" class="side"><img alt=""><span>Desafio</span></button><button id="btn-next" class="btn"></button><button id="btn-event" class="side"><img alt=""><span>Evento</span></button></div>
+  </section>
+
+  <section id="game" class="screen" hidden>
+    <div id="hud">
+      <div id="goals"></div>
+      <div class="moves" id="orb"><b id="moves">0</b><small>jogadas</small></div>
+      <div class="pts"><small id="lvl"></small><b id="score">0</b>
+        <div class="score"><i id="bar"></i><em></em><em></em><em></em></div></div>
+    </div>
+    <div id="stage"></div>
+    <div id="tools">
+      <button class="round" data-act="pause" aria-label="Pausa e opções"><svg><use href="#i-gear"/></svg></button>
+      <button class="boost" data-boost="hammer" aria-label="Martelo de Pedra: quebra uma casa"><img alt=""><i></i></button>
+      <button class="boost" data-boost="wind" aria-label="Mão do Vento: troca livre"><img alt=""><i></i></button>
+      <button class="boost" data-boost="tide" aria-label="Maré: embaralha o tabuleiro"><img alt=""><i></i></button>
+    </div>
+    <div id="toast" role="status"></div>
+  </section>
+  <div id="cursor" aria-hidden="true" hidden></div>
+  <div id="pops" aria-hidden="true"></div>
+  <div id="banner" aria-hidden="true"></div>
+  <div id="veil" hidden><div id="dialog" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 1.8 3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.900l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" fill="currentColor" stroke="var(--edge,#8a4b00)" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2 .9L19.3 3.200l2.5 2.9-1.6 2.5.7 2L24 11.500v3.300l-3.1 1-.9 1.9 1.3 2.7-2.7 2.5-2.7-1.4-2 .8L13 24h-3l-1-1.7-1.9-.8-2.7 1.400L1.7 20.4 3 17.700l-.9-1.900L0 14.800v-3.300l3.1-.9.7-2L2.2 6.100l2.5-2.900L7.4 4.900l2-.9zM12 8.300a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.400z"/></symbol>
+</svg>
+</body>
+</html>
