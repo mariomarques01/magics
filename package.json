@@ -8,13 +8,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
-    "tune": "node scripts/tune.js"
+    "tune": "node scripts/tune.js",
+    "sons": "node scripts/sons.js"
   },
   "devDependencies": {
     "vite": "^8.4.6"
   },
   "dependencies": {
-    "@fontsource/lilita-one": "^6.0.0",
-    "@fontsource/nunito": "^6.0.1"
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/dm-serif-display": "^6.0.0",
+    "@fontsource/figtree": "^6.0.0"
   }
 }

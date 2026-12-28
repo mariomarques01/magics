@@ -15,6 +15,8 @@ Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. S
 
 Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água apaga lava e ar sopra névoa.
 
+Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. As regras não mudam.
+
 ## Desenvolvimento
 
 ```
@@ -22,13 +24,16 @@ npm install
 npm run dev      # servidor local
 npm test         # regras e fases (um robô confere se todas são vencíveis)
 npm run tune     # taxa de vitória simulada; com "-- --write" recalibra jogadas e estrelas
+npm run sons     # mede os sons; com "-- pasta" grava em WAV
 npm run build
 ```
 
 - `src/core/`: regras puras, fases e robô de teste
+- `src/core/forms.js`: formas dos elementos por fase
 - `src/gfx/`: WebGL2 próprio, sem engine. Toda a arte e os efeitos são shaders e partículas
 - `src/view.js`: animação do tabuleiro
-- `src/audio.js`: sons e música sintetizados
+- `src/synth.js`: síntese dos sons
+- `src/audio.js`: mixagem e música
 - `src/main.js`: telas, HUD e entrada
 
 ## Publicação

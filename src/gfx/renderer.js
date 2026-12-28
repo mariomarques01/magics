@@ -61,7 +61,7 @@ export class Renderer {
     if (!gl) throw new Error('WebGL2 indisponível');
     this.quality = 1; this.time = 0; this.frame = 0;
     this.shakeX = 0; this.shakeY = 0;
-    this.waves = []; this.fx = [];
+    this.waves = []; this.fx = []; this.forms = [0, 0, 0, 0]; this.zoom = 0; this.edge = [1, 1, 1, 0];
     this.flash = [1, 1, 1, 0]; this.dim = 0; this.chroma = 0;
     this.bg = { a: 0, b: 0, m: 0, scroll: 0 };
     this.init();
@@ -69,6 +69,8 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
+    // cena em ponto flutuante quando o aparelho permite (evita estourar as cores)
+    this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     this.qvao = gl.createVertexArray(); gl.bindVertexArray(this.qvao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     // compila tudo de uma vez e só depois confere: o driver paraleliza
@@ -110,16 +112,17 @@ export class Renderer {
     p.u = {};
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; p.u[n] = gl.getUniformLocation(p, n); }
   }
-  tex(w, h) {
+  tex(w, h, hdr) {
     const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-    if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (w) gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   }
-  target(w, h) {
+  target(w, h, hdr = false) {
     const gl = this.gl; w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
-    const tex = this.tex(w, h), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    const tex = this.tex(w, h, hdr), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    if (hdr && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { this.hdr = false; this.free({ tex, fb }); return this.target(w, h); }
     return { tex, fb, w, h };
   }
   free(t) { if (t) { this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); } }
@@ -141,8 +144,8 @@ export class Renderer {
     if (this.scene?.w === cw && this.scene?.h === ch) return;
     this.canvas.width = cw; this.canvas.height = ch;
     [this.scene, this.bgT, this.b1, this.b1t, this.b2, this.b2t].forEach((t) => this.free(t));
-    this.scene = this.target(cw, ch);
-    const k = Math.min(0.75, 640 / Math.max(w, h)); // cenário em baixa: barato e com ar de profundidade
+    this.scene = this.target(cw, ch, this.hdr);
+    const k = Math.min(1, 860 / Math.max(w, h)) * Math.min(1, this.quality + 0.15); // cenário em baixa: barato e com ar de profundidade
     this.bgT = this.target(w * k, h * k); this.bgFresh = false;
     this.b1 = this.target(cw / 4, ch / 4); this.b1t = this.target(cw / 4, ch / 4);
     this.b2 = this.target(cw / 12, ch / 12); this.b2t = this.target(cw / 12, ch / 12);
@@ -160,12 +163,14 @@ export class Renderer {
     NAMES.forEach((n, i) => {
       const [sh, S, V, anim] = TILES[n];
       if (!all && (!anim || i % 2 !== phase)) return;
-      const u = this.use(this.tileP[sh]);
+      const u = this.use(this.tileP[/^\d/.test(n) ? sh + this.forms[+n[0]] : sh]);
       gl.viewport((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE);
       gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     });
   }
+
+  setForms(f) { this.forms = f; this.drawTiles(0, true); }
 
   // Extrai um tile como imagem para usar na interface (HTML)
   icon(name) {
@@ -234,7 +239,9 @@ export class Renderer {
     batch(this.partA, this.partTex, 'flat');
     if (this.fx.length) {
       gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE);
-      for (const f of this.fx) this.drawFx(f);
+      const under = (f) => f.kind === 'burst' && f.el > 4; // círculos e raios ficam por baixo das explosões
+      for (const f of this.fx) if (under(f)) this.drawFx(f);
+      for (const f of this.fx) if (!under(f)) this.drawFx(f);
     }
     batch(this.partG, this.partTex, 'glow');
     gl.disable(gl.BLEND);
@@ -252,12 +259,12 @@ export class Renderer {
     this.bind(this.scene.tex, 0); this.bind(this.b1.tex, 1); this.bind(this.b2.tex, 2); gl.uniform1i(u.X, 0); gl.uniform1i(u.B1, 1); gl.uniform1i(u.B2, 2);
     const W = this.waveData ??= new Float32Array(32); W.fill(0);
     this.waves.forEach((w, i) => { const k = 1 - w.t / w.dur; W.set([w.x * this.dpr, (this.H - w.y) * this.dpr, w.t * w.v * this.dpr, w.s * k * k * this.dpr], i * 4); });
-    gl.uniform4fv(u['W[0]'], W); gl.uniform2f(u.res, this.canvas.width, this.canvas.height); gl.uniform4fv(u.F, this.flash); gl.uniform1f(u.dim, this.dim); gl.uniform1f(u.chroma, this.chroma * this.dpr);
+    gl.uniform4fv(u['W[0]'], W); gl.uniform2f(u.res, this.canvas.width, this.canvas.height); gl.uniform4fv(u.F, this.flash); gl.uniform1f(u.dim, this.dim); gl.uniform4fv(u.G, this.edge); gl.uniform1f(u.zoom, 1 - this.zoom); gl.uniform1f(u.chroma, this.chroma * this.dpr);
     this.full(u); gl.activeTexture(gl.TEXTURE0);
 
     for (const f of this.fx) f.t += dt; this.fx = this.fx.filter((f) => f.t < f.dur);
     for (const w of this.waves) w.t += dt; this.waves = this.waves.filter((w) => w.t < w.dur);
-    this.flash[3] *= Math.exp(-dt * 7); this.chroma *= Math.exp(-dt * 4);
+    this.flash[3] *= Math.exp(-dt * 7); this.zoom *= Math.exp(-dt * 6); this.edge[3] *= Math.exp(-dt * 1.8); this.chroma *= Math.exp(-dt * 4);
   }
 }
 

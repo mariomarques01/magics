@@ -1,14 +1,17 @@
-import '@fontsource/lilita-one/latin-400.css';
-import '@fontsource/nunito/latin-700.css';
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/cinzel/latin-900.css';
+import '@fontsource/figtree/latin-600.css';
+import '@fontsource/figtree/latin-700.css';
 import './style.css';
 import { Renderer } from './gfx/renderer.js';
 import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
 import { Board, ELEMENTS, PRISM } from './core/board.js';
 import { LEVELS, WORLDS, PER_WORLD } from './core/levels.js';
+import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
 import { save, persist, unlocked } from './save.js';
-import { unlockAudio, applyVolumes, setMusicWorld, play } from './audio.js';
+import { unlockAudio, applyVolumes, setMusicWorld, setScene, setSoundForms, play } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui');
@@ -23,10 +26,15 @@ const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
 for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism' })) icons[k] = r.icon(t);
+// ícones das três formas de cada elemento
+const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
+let forms = [0, 0, 0, 0];
+function setForms(f) { forms = f; r.setForms(f); fx.forms = f; setSoundForms(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; }); }
+setForms(forms);
 const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia' };
-const WCOL = [['#8be04a', '#2f8f2a'], ['#5cc8ff', '#1560d0'], ['#cdbcff', '#7a5fd6'], ['#ffa24a', '#d8320c']];
-const TINT = [['rgba(18,52,44,.8)', 'rgba(150,230,150,.09)'], ['rgba(6,28,84,.8)', 'rgba(120,200,255,.09)'], ['rgba(58,44,112,.78)', 'rgba(225,215,255,.09)'], ['rgba(46,10,30,.84)', 'rgba(255,150,90,.08)']];
-const PCOL = ['#c22f00', '#0b4fc0', '#2c7a12', '#6a4bc4', '#8a2bc0', '#a86200'];
+const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
+const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
+const PCOL = ['#e0480c', '#1a6fe0', '#2f9a35', '#8265e0', '#b07a1c', '#c08a24'];
 const star = (on) => `<svg class="${on ? 'on' : 'off'}"><use href="#i-star"/></svg>`;
 
 let screen = 'title', level = 0, board = null, busy = false, tool = null, idle = 0, world = 0;
@@ -35,11 +43,12 @@ let screen = 'title', level = 0, board = null, busy = false, tool = null, idle =
 function show(name) {
   screen = name;
   for (const s of ['title', 'map', 'game']) $('#' + s).hidden = s !== name;
+  document.body.dataset.screen = name; setScene(name === 'game' ? 'game' : 'menu');
   if (name !== 'game') { view.detach(); board = null; }
   if (name === 'map') buildMap();
 }
 function setWorld(w, instant) {
-  setMusicWorld(w);
+  setMusicWorld(w); document.body.style.setProperty('--w1', WCOL[w][0]); document.body.style.setProperty('--w2', WCOL[w][1]);
   if (w === world && !instant) return;
   world = w; const b = r.bg;
   if (instant) { b.a = b.b = w; b.m = 0; } else { if (b.m > 0.5) b.a = b.b; b.b = w; b.m = 0.001; }
@@ -64,7 +73,7 @@ function settings() {
   const inGame = screen === 'game';
   const tog = (k, n) => `<button class="tog" data-do="${k}" aria-pressed="${save[k]}">${n}<i></i></button>`;
   const flip = (k) => (b) => { save[k] = !save[k]; b.setAttribute('aria-pressed', save[k]); applyVolumes(); persist(); };
-  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}<button class="tog" data-do="help">Como jogar</button>
+  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}<button class="tog" data-do="help">Como jogar<i></i></button>
     <div class="row">${inGame ? '<button class="btn alt" data-do="quit">Sair</button>' : ''}<button class="btn" data-do="ok">${inGame ? 'Continuar' : 'Fechar'}</button></div>`, {
     sound: flip('sound'), music: flip('music'), help: () => helpDialog(settings), ok: close, quit: () => { close(); show('map'); },
   });
@@ -76,8 +85,8 @@ function buildMap() {
   const pos = LEVELS.map((_, i) => [W / 2 + Math.sin(i * 0.95) * W * 0.29, H - 130 - i * GAP - (Math.floor(i / PER_WORLD) + 1) * 110]);
   let d = `M${pos[0]}`; for (let i = 1; i < n; i++) { const [a, b] = pos[i - 1], [x, y] = pos[i], m = (b + y) / 2; d += `C${a},${m} ${x},${m} ${x},${y}`; }
   box.style.height = H + 'px';
-  box.innerHTML = `<svg width="${W}" height="${H}" fill="none" stroke-linecap="round"><path d="${d}" stroke="#0004" stroke-width="30" transform="translate(0 9)"/><path d="${d}" stroke="#a8702e" stroke-width="28" transform="translate(0 4)"/><path d="${d}" stroke="#fff4d8" stroke-width="26"/><path d="${d}" stroke="#f2b14a" stroke-width="9" stroke-dasharray="2 20"/></svg>`
-    + WORLDS.map((w, k) => `<div class="sign" style="top:${pos[k * PER_WORLD][1] + 98}px;--c1:${WCOL[k][0]};--c2:${WCOL[k][1]}"><h2><img src="${icons[ELEMENTS[w.el]]}" alt="">${w.name}</h2></div>`).join('')
+  box.innerHTML = `<svg width="${W}" height="${H}" fill="none" stroke-linecap="round"><path d="${d}" stroke="#05060f" stroke-opacity=".45" stroke-width="20" transform="translate(0 6)"/><path d="${d}" stroke="#a87a34" stroke-width="15"/><path d="${d}" stroke="#12142a" stroke-width="11.5"/><path d="${d}" stroke="#f4d892" stroke-width="3" stroke-dasharray="1 13"/></svg>`
+    + WORLDS.map((w, k) => `<div class="sign" style="top:${pos[k * PER_WORLD][1] + 98}px;--c1:${WCOL[k][0]};--c2:${WCOL[k][1]}"><h2><img src="${formIcons[0][w.el]}" alt="">${w.name}</h2></div>`).join('')
     + pos.map(([x, y], i) => { const s = save.stars[i] || 0, w = Math.floor(i / PER_WORLD), lock = i > unlocked();
       return `<button class="node ${i === unlocked() ? 'now' : ''}" data-level="${i}" ${lock ? 'disabled' : ''} aria-label="Fase ${i + 1}${lock ? ' bloqueada' : `, ${s} estrelas`}" style="left:${x}px;top:${y}px;--c1:${WCOL[w][0]};--c2:${WCOL[w][1]}">${i + 1}${s ? `<span class="st">${[1, 2, 3].map((k) => star(k <= s)).join('')}</span>` : ''}</button>`; }).join('');
   $('#star-total').textContent = save.stars.reduce((a, b) => a + (b || 0), 0);
@@ -94,16 +103,16 @@ function buildMap() {
 // ---------------------------------------------------------------- partida
 const goalImg = (g) => `<img src="${icons[g.k]}" alt="${NAME[g.k]}">`;
 function intro(n) {
-  const lv = LEVELS[n], b = new Board(lv);
-  dialog(`<h2>Fase ${n + 1}</h2><p>Objetivo em ${lv.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div>${lv.tip ? `<p>${lv.tip}</p>` : ''}
+  const lv = LEVELS[n], b = new Board(lv), f = formsOf(n); setForms(f);
+  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${lv.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${lv.tip ? `<p>${lv.tip}</p>` : ''}
     <div class="row"><button class="btn alt" data-do="back">Voltar</button><button class="btn" data-do="go">Jogar!</button></div>`, {
     go: () => { close(); start(n, b); }, back: () => { close(); if (screen !== 'map') show('map'); },
   });
 }
 function start(n, b) {
   level = n; board = b; busy = true; finishing = false; tool = null; idle = 0;
-  show('game'); setWorld(Math.floor(n / PER_WORLD));
-  $('#lvl').textContent = 'Fase ' + (n + 1);
+  setForms(formsOf(n)); show('game'); setWorld(Math.floor(n / PER_WORLD));
+  $('#lvl').textContent = 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
   document.querySelectorAll('.score em').forEach((e, i) => { e.style.left = STAR_AT[i] + '%'; e.className = ''; });
   shown = { score: 0, goals: board.goals.map((g) => g.n), moves: board.moves }; $('#score').textContent = 0; $('#bar').style.width = 0;
@@ -120,10 +129,10 @@ function barAt(v, s) {
 }
 function hud() {
   if (!board) return;
-  $('#moves').textContent = shown.moves; $('.moves').classList.toggle('low', shown.moves <= 5 && !board.won());
+  $('#moves').textContent = shown.moves; $('#orb').style.setProperty('--p', Math.max(0, shown.moves) / LEVELS[level].moves); $('.moves').classList.toggle('low', shown.moves <= 5 && !board.won());
   board.goals.forEach((g, i) => {
     const el = $('#goals').children[i], left = board.goalLeft(g);
-    if (left !== shown.goals[i]) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); shown.goals[i] = left; }
+    shown.goals[i] = left;
     el.lastElementChild.textContent = left || '✓'; el.classList.toggle('ok', !left);
   });
   const s = LEVELS[level].stars; $('#bar').style.width = barAt(board.score, s) + '%';
@@ -134,19 +143,26 @@ function tools() {
 }
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
-function banner(text, c) { const s = document.createElement('span'); s.textContent = text; if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1250); }
+function banner(text, c) { const s = document.createElement('span'); s.textContent = text; if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1500); }
 
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
 const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria do Ar!'];
 const PRAISE = { 2: 'Boa!', 3: 'Incrível!', 4: 'Elemental!', 6: 'Lendário!' };
 view.onBlast = (ev) => {
-  if (ev.combo) { const [a, b] = ev.combo; if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0'); else if (a === PRISM) banner(FURY[b], PCOL[b]); else banner(FUSION[[a, b].sort().join('')], PCOL[a]); }
+  if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0'); else if (a === PRISM) banner(FURY[b], PCOL[b]); else banner(FUSION[[a, b].sort().join('')], PCOL[a]); }
   else if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[ev.popups[0]?.el ?? 4]);
 };
 view.onBanner = (t) => banner(t);
 view.onGoal = hud;
+// a energia do que foi coletado voa até o objetivo correspondente
+view.onCollect = (k, x, y, c) => {
+  const el = document.querySelector(`.goal[data-k="${k}"]`); if (!el || el.classList.contains('ok') && finishing) return;
+  const b = el.querySelector('img').getBoundingClientRect();
+  fx.comet(x, y, b.left + b.width / 2, b.top + b.height / 2, c, () => { play('collect'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
+};
+let slow = 0; // câmera lenta (s) no instante da fusão
 view.onSpendMove = () => { shown.moves = Math.max(0, shown.moves - 1); hud(); };
-view.onPopup = (x, y, pts, el) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]}`; $('#pops').append(d); setTimeout(() => d.remove(), 850); };
+view.onPopup = (x, y, pts, el) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]}`; $('#pops').append(d); setTimeout(() => d.remove(), 950); };
 
 let finishing = false;
 async function runPhases(it) {
@@ -173,7 +189,7 @@ async function turn(it) {
 async function win() {
   // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
   const me = board; finishing = true;
-  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4)));
+  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => { play('firework'); fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4)); });
   const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); return view.wait(1.3); });
   await Promise.all([runPhases(board.finale()), announced]);
   finishing = false; if (board !== me) return;
@@ -258,16 +274,17 @@ function drawTitle(S, t) {
   }
 }
 
-let prev = performance.now(), acc = 0, frames = 0, titleT = 0;
+let prev = performance.now(), acc = 0, frames = 0, titleT = 0, titleSet = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - prev) / 1000; prev = now; const dt = Math.min(raw, 0.05);
+  const raw = (now - prev) / 1000; prev = now; let dt = Math.min(raw, 0.05);
+  if (slow > 0) { slow -= dt; dt *= 0.4; }
   // se o aparelho não acompanha, reduz resolução e partículas
   if (raw < 0.25) { acc += raw; if (++frames === 80) { const ms = (acc / frames) * 1000; if (ms > 23 && r.quality > 0.5) { r.quality = Math.max(0.5, r.quality - 0.18); fx.density = Math.max(0.45, fx.density - 0.18); refit(); } acc = frames = 0; } }
   const paused = screen === 'game' && !$('#veil').hidden && !finishing && busy;
   if (!paused) view.update(dt);
   const b = r.bg; if (b.m > 0) { b.m += dt * 1.4; if (b.m >= 1) { b.a = b.b; b.m = 0; } }
-  if (screen === 'title') { b.scroll += dt * 0.03; titleT += dt; if (titleT > 9) { titleT = 0; setWorld((world + 1) % 4); } }
+  if (screen === 'title') { b.scroll += dt * 0.03; titleT += dt; if (titleT > 9) { titleT = 0; setWorld((world + 1) % 4); setForms(formsOf(++titleSet % SET_COUNT)); } }
   fx.ambient(world, dt, r.W, r.H); fx.update(dt);
   if (board && !busy && $('#veil').hidden) {
     idle += dt;
@@ -276,7 +293,7 @@ function frame(now) {
   if (board) { const s = $('#score'), v = shown.score + Math.ceil((board.score - shown.score) * 0.18); if (v !== shown.score) { shown.score = v; s.textContent = v.toLocaleString('pt-BR'); } }
   r.render(dt, (S, A, G) => { if (screen === 'title') drawTitle(S, r.time); view.draw(S); fx.draw(A, G); });
 }
-refit(); setWorld(0, true); requestAnimationFrame(frame);
+document.body.dataset.screen = 'title'; refit(); setWorld(0, true); requestAnimationFrame(frame);
 
 // Gancho de testes (npm run dev): não existe na versão publicada
-if (import.meta.env.DEV) window.__magics = { r, fx, view, save, start: (n) => { close(); start(n, new Board(LEVELS[n])); }, get board() { return board; }, get busy() { return busy; }, turn: (it) => turn(it), COLORS };
+if (import.meta.env.DEV) window.__magics = { r, fx, view, save, start: (n) => { close(); start(n, new Board(LEVELS[n])); }, get board() { return board; }, get busy() { return busy; }, turn: (it) => turn(it), play, applyVolumes };

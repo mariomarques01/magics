@@ -80,3 +80,20 @@ test('todas as fases: tabuleiro válido, sem buracos após cada turno, vencívei
     assert.ok(wins >= 2, `fase ${n + 1}: ${wins}/12 vitórias`);
   });
 });
+
+test('formas dos elementos mudam a cada fase', async () => {
+  const { formsOf, FORMS } = await import('../src/core/forms.js');
+  for (let n = 0; n < LEVELS.length; n++) {
+    assert.ok(formsOf(n).every((f, e) => FORMS[e][f]));
+    if (n) assert.notDeepEqual(formsOf(n), formsOf(n - 1));
+  }
+});
+
+test('sons: sem estouro, sem falhas numéricas e com duração razoável', async () => {
+  const { SOUNDS, render } = await import('../src/synth.js');
+  for (const n of Object.keys(SOUNDS)) for (const c of render(n)) {
+    let p = 0; for (const v of c) { assert.ok(Number.isFinite(v), n); p = Math.max(p, Math.abs(v)); }
+    assert.ok(p > 0.3 && p <= 0.86, `${n}: ${p}`);
+    assert.ok(Math.abs(c[c.length - 1]) < 0.01, `${n} termina com clique`);
+  }
+});
