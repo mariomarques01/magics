@@ -32,7 +32,7 @@ in vec4 a; out vec2 p; uniform vec4 R; // R: retângulo em clip space; R.x>1 = v
 void main(){ if(R.x>1.){ p=a.zw*2.-1.; gl_Position=vec4(a.xy*2.-1.,0,1); } else { p=a.xy*2.-1.; gl_Position=vec4(mix(R.xy,R.zw,a.xy),0,1); } }`;
 
 // ---------------------------------------------------------------- PEÇAS
-const PIECE_MAIN = (scale) => `
+const PIECE_MAIN = (scale, extra = '') => `
 float H(vec2 p){ float k=clamp(-sd(p)/.5,0.,1.); return sqrt(1.-(1.-k)*(1.-k)); }
 void main(){
   float s=${scale.toFixed(2)}*(S==3?1.22:1.);
@@ -42,6 +42,7 @@ void main(){
   vec4 body=pm(shade(q,n,d),smoothstep(aa,-aa,d));
   float sh=smoothstep(.2,-.12,sd(q+vec2(0,.11)))*.42;
   o=over(body,vec4(0,0,0,sh));
+  ${extra}
   vec3 g=elCol(EL);
   if(S==1||S==2){ // varredura: faixas de energia + setas
     vec2 r=S==1?p:p.yx; float inside=smoothstep(aa,-aa,d+.06);
@@ -117,18 +118,20 @@ vec3 shade(vec2 p,vec3 n,float d){
   c=mix(c,vec3(.07,.08,.03),smoothstep(-.075,-.01,d)*.8);
   return c+vec3(1.,1.,.85)*pow(max(dot(n,normalize(vec3(-.5,.6,.6))),0.),18.)*.35; }` + PIECE_MAIN(1.0);
 
+// tornado: funil de faixas de vento girando, com a boca aberta no topo
 const AIR = PIECE_HEAD(3) + `
-float sd(vec2 p){ float r=length(p),a=atan(p.y,p.x); float w=.5+.5*sin(a*3.+r*5.+T*3.2+V*6.);
-  return r-.64-.09*w*w; }
-vec3 shade(vec2 p,vec3 n,float d){
-  float r=length(p)+1e-3,a=atan(p.y,p.x);
-  float s=sin(a*3.+r*5.-2.2*log(r)+T*3.2+V*6.)*.5+.5; float s2=sin(a*2.-4.*log(r)+T*5.+V*3.)*.5+.5;
-  float f=fbm(vec2(a*1.2+T,r*4.-T));
-  vec3 c=mix(vec3(.47,.36,.86),vec3(.98,.97,1.),smoothstep(.05,.75,s*.65+s2*.35+f*.25-.1));
-  c=mix(vec3(.4,.3,.8),c,smoothstep(.02,.2,r));
-  c=mix(c,vec3(1),smoothstep(.09,.03,r));
-  c=mix(c,vec3(.36,.24,.72),smoothstep(-.085,-.015,d)*.75);
-  return c+vec3(1)*pow(max(dot(n,normalize(vec3(-.5,.6,.6))),0.),16.)*.4; }` + PIECE_MAIN(1.0);
+float cx(float y){ return .1*sin(y*3.2-T*2.6+V*6.)*(1.-smoothstep(-.2,.75,y)*.75); }
+float wd(float y){ float k=clamp((y+.86)/1.44,0.,1.); return .1+.6*pow(k,1.25); }
+float bands(vec2 p){ float x=clamp((p.x-cx(p.y))/wd(p.y),-1.,1.); return (p.y+.2*sqrt(1.-x*x)*wd(p.y)/.6+x*.07)*3.5; }
+float sd(vec2 p){ float b=abs(fract(bands(p)+.5)-.5); float w=wd(p.y)*(1.-.2*smoothstep(.2,.5,b)); float f=max(abs(p.x-cx(p.y))-w,max(p.y-.58,-p.y-.86)); vec2 e=(p-vec2(cx(.58),.58))/vec2(.72,.23); return min(f*.85,(length(e)-1.)*.23); }
+vec3 shade(vec2 p,vec3 n,float d){ float x=clamp((p.x-cx(p.y))/wd(p.y),-1.,1.),b=bands(p),id=floor(b),f=fract(b); float ang=asin(x);
+  vec3 c=mix(vec3(.5,.42,.86),vec3(1.,1.,1.),smoothstep(.02,.45,f)*(1.-smoothstep(.72,1.,f)*.75)); c*=.8+.24*cos(ang+.5);
+  float st=noise(vec2(ang*2.2+T*6.+id*3.7,b*4.)); c=mix(c,vec3(.62,.6,.95),smoothstep(.55,.85,st)*.5); c+=vec3(1)*smoothstep(.72,.95,noise(vec2(ang*1.6+T*7.5+id*5.,id)))*.35; // rajadas dando a volta
+  vec2 e=(p-vec2(cx(.58),.6))/vec2(.55,.135); float r=length(e); float a=atan(e.y,e.x); float sp=.5+.5*sin(a*2.+r*7.+T*6.); c=mix(c,mix(vec3(.2,.13,.5),vec3(.66,.6,.98),sp*smoothstep(.1,1.,r)),smoothstep(1.06,.94,r));
+  return mix(c,vec3(.24,.18,.6),smoothstep(-.05,.0,d)*.8); }` + PIECE_MAIN(1.02, `
+  { // poeira e fiapos de vento em volta
+    float g=0.; for(int i=0;i<3;i++){ float k=float(i),y0=.12-.42*k,h=wd(y0)+.2; float an=T*(3.4+k*.5)+k*2.1+V*6.; vec2 v=p-vec2(cx(y0),y0); v.y/=.3; float r=length(v),a=atan(v.y,v.x); float tr=fract((a-an)/6.2832); g+=smoothstep(.055,.0,abs(r-h))*smoothstep(.45,1.,tr)*(v.y>0.?.35:1.); }
+    o=over(o,pm(vec3(.93,.92,1.),clamp(g,0.,1.)*.85)); }`);
 
 const SIMPLE = `uniform float T,V; uniform int S; in vec2 p; out vec4 o;`;
 
@@ -212,12 +215,15 @@ void main(){ float d=box(p,vec2(.93),.12); float r=length(p),a=atan(p.y,p.x); fl
 
 // ---------- formas evoluídas ----------
 const SUN = PIECE_HEAD(0) + `
-float sd(vec2 p){ float r=length(p),a=atan(p.y,p.x); float k=.5+.5*cos(a*10.+T*.9+V*6.+.5*sin(r*7.-T*3.)); return (r-.5-.24*pow(k,1.7))*.8; }
+float sd(vec2 p){ float r=length(p),a=atan(p.y,p.x); float k=.5+.5*cos(a*10.+T*.9+V*6.+1.1*sin(r*8.-T*4.)); return (r-.5-.24*pow(k,1.7))*.8; }
 vec3 shade(vec2 p,vec3 n,float d){ float r=length(p),a=atan(p.y,p.x); float f=fbm(p*4.+vec2(T*.35,V*5.)); float g=fbm(p*8.-T*.3);
   vec3 c=mix(vec3(1.,.86,.32),vec3(.95,.2,.02),smoothstep(.4,.74,r)); c=mix(c,vec3(.45,.03,.02),smoothstep(-.06,-.0,d)*.8);
   vec3 core=mix(vec3(1.,.5,.05),vec3(1.,.95,.6),smoothstep(.25,.7,f*.7+g*.45)); core+=vec3(1.,.8,.4)*smoothstep(.32,.0,r)*.35; float disc=smoothstep(.47,.44,r);
   c=mix(c,vec3(.55,.08,.01),smoothstep(.1,.0,abs(r-.47))*.55); c=mix(c,core,disc); c+=vec3(1.,.9,.6)*smoothstep(.035,.0,abs(r-.43))*.5;
-  vec2 h=p-vec2(-.17,.2); return c+vec3(1)*smoothstep(.16,.02,length(h*vec2(1.,1.5)))*.55; }` + PIECE_MAIN(1.03);
+  vec2 h=p-vec2(-.17,.2); return c+vec3(1)*smoothstep(.16,.02,length(h*vec2(1.,1.5)))*.55; }` + PIECE_MAIN(1.12, `
+  { // aura sutil de labaredas subindo ao redor do sol
+    float r=length(p),up=max(p.y,0.)*.16; vec2 u=p/max(r,.01); float f=fbm(vec2(u.x*2.6+V*7.,u.y*2.6+r*2.4-T*1.9)+vec2(0.,-T*.5)); float len=.3+up+1.25*(f-.42); float h=clamp(1.-(r-.52)/clamp(len,.08,.5),0.,1.); float k=h*h*(3.-2.*h)*smoothstep(1.02,.8,r);
+    vec3 fc=mix(vec3(.95,.12,.02),vec3(1.,.5,.08),h); o+=vec4(fc*k*.78,k*.6)*(1.-o.a); } // some do sol para fora`);
 
 const GEM = `
 float oct(vec2 p,float r){ p=abs(p); return max(max(p.x,p.y),(p.x+p.y)*.7071)-r; }`;
