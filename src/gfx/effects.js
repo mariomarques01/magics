@@ -14,13 +14,32 @@ const PAL = [
 const MAX = 2400;
 
 export class Effects {
-  constructor(r) { this.r = r; this.p = []; this.density = 1; this.shakeAmt = 0; this.amb = 0; this.forms = [0, 0, 0, 0]; this.comets = []; this.eventT = 5; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  constructor(r) { this.r = r; this.p = []; this.density = 1; this.shakeAmt = 0; this.amb = 0; this.forms = [0, 0, 0, 0]; this.comets = []; this.lights = []; this.frags = []; this.shade = 0; this.eventT = 5; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
   emit(o) {
     if (this.p.length >= MAX) return;
     this.p.push({ x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1.5, t: 0, life: 0.6, s0: 10, s1: 0, rot: 0, vr: 0, k: PT.glow, c: [1, 1, 1], c1: null, a: 1, glow: false, swirl: 0, align: false, delay: 0, fadeIn: 0, ...o });
     const q = this.p[this.p.length - 1], v = VARIANTS[q.k]; q.img = v ? pick(v) : q.k;
   }
+  // clarão que ilumina as peças em volta
+  light(x, y, c, r, a = 1, life = 0.45) { if (this.lights.length < 24) this.lights.push({ x, y, c, r, a, t: 0, life }); }
+  // luz recebida num ponto do tabuleiro (r, g, b); com `shade` o resto escurece e o golpe se destaca
+  lit(x, y) {
+    let r = 1 - this.shade, g = r, b = r;
+    for (const l of this.lights) { const d = ((x - l.x) ** 2 + (y - l.y) ** 2) / (l.r * l.r); if (d > 1) continue; const k = (1 - d) ** 2 * l.a * 0.5 * (1 - l.t / l.life); r += l.c[0] * k; g += l.c[1] * k; b += l.c[2] * k; }
+    const w = 1.45 / Math.max(1.45, r, g, b); return [r * w, g * w, b * w];
+  }
+  dim(a) { this.shade = Math.max(this.shade, this.calm ? a * 0.4 : a); }
+  // a peça se parte em cacos com a própria textura; (vx, vy) é o empurrão do golpe
+  shatter(uv, x, y, s, n, vx = 0, vy = 0) {
+    n = Math.max(2, Math.round(n * this.density)); if (this.frags.length > 420) return;
+    const W = uv[2] - uv[0], H = uv[3] - uv[1], cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), w = 1 / cols, h = 1 / rows;
+    for (let i = 0; i < n; i++) {
+      const u = ((i % cols) + 0.5) * w * 0.72 + 0.14, v = (Math.floor(i / cols) + 0.5) * h * 0.72 + 0.14, z = 0.27 * R(0.75, 1.25), ax = u - 0.5, ay = v - 0.5;
+      this.frags.push({ uv: [uv[0] + W * (u - z), uv[1] + H * (v - z), uv[0] + W * (u + z), uv[1] + H * (v + z)], x: x + ax * s * 1.3, y: y + ay * s * 1.3, vx: ax * R(7, 13) * s + vx * R(0.6, 1.2) + R(-1, 1) * s, vy: ay * R(6, 11) * s + vy * R(0.6, 1.2) - R(1.5, 5) * s, s: s * z * 2.6, rot: 0, vr: R(-11, 11), id: 2 + Math.floor(R(0, 60)), t: 0, life: R(0.65, 1.1), g: 24 * s });
+    }
+  }
+  drawFrags(S) { for (const f of this.frags) { const k = f.t / f.life, a = Math.min(1, (1 - k) * 3), s = f.s * (1 + 0.35 * Math.sin(k * 3.1)), L = this.lit(f.x, f.y); S.add(f.x, f.y, s, s, f.uv, a * L[0], a * L[1], a * L[2], a, f.rot, f.id); } }
   many(n, fn) { n = Math.max(1, Math.round(n * this.density)); for (let i = 0; i < n; i++) this.emit(fn(i, n)); }
   shake(a) { if (!this.calm) this.shakeAmt = Math.min(22, Math.max(this.shakeAmt, a)); }
   flash(c, a) { this.r.flash = [...c, this.calm ? a * 0.3 : a]; }
@@ -50,7 +69,7 @@ export class Effects {
   match(el, x, y, s, h, v, chain) {
     if (el > 3) return; const L = 4.4 + Math.min(chain, 4) * 0.3, S = 2.7;
     this.matter(el, x, y - (el === 0 ? 0.15 : 0) * s, (h ? L : S) * s, { h: (v ? L : S) * s, dur: el === 2 ? 0.85 : 0.68 });
-    this.r.wave(x, y, el === 0 ? 5 : 3.5, 460, 0.4);
+    this.r.wave(x, y, el === 0 ? 5 : 3.5, 460, 0.4); this.light(x, y, COLORS[el], 3.4 * s, 0.75, 0.4);
   }
   // desenha uma vez, fora da tela, os efeitos da fase: evita engasgo na primeira explosão
   warm() {
@@ -64,9 +83,10 @@ export class Effects {
     const f = { burn: [10, 0, 4.4], shock: [20, 3, 5], steam: [13, 1, 4.2] }[kind];
     this.r.addFx({ kind: 'burst', el: f[0], x, y: y - s * 0.6, w: f[2] * s, h: f[2] * s, dur: 1.15, e0: 1, color: COLORS[f[1]] });
     if (kind === 'steam') this.cloud(x, y, 6.5 * s, [0.95, 0.97, 1], { dens: 0.75, dur: 1.5 }); else if (kind === 'burn') this.cloud(x, y, 5 * s, [0.26, 0.23, 0.22], { heat: 1, dens: 1, dur: 1.2 });
-    this.r.wave(x, y, kind === 'steam' ? 20 : 11, 560, 0.8); this.shake(kind === 'steam' ? 12 : 8); this.punch(0.025); this.aura(COLORS[f[1]], 0.6);
+    this.dim(0.4); this.light(x, y, COLORS[f[1]], 6 * s, 1.5, 0.9); this.r.wave(x, y, kind === 'steam' ? 20 : 11, 560, 0.8); this.shake(kind === 'steam' ? 12 : 8); this.punch(0.025); this.aura(COLORS[f[1]], 0.6);
   }
   reactCell(kind, x, y, s, from) {
+    this.light(x, y, COLORS[{ burn: 0, shock: 3, steam: 1 }[kind]], 2.6 * s, 1.1, 0.5);
     if (kind === 'burn') {
       this.glow(x, y, [1, 0.45, 0.08], 2 * s, 0.45, 0.35); if (Math.random() < 0.6) this.matter(0, x, y - 0.2 * s, 2.6 * s, { dur: 0.95 });
       this.many(2, () => ({ x: x + R(-0.3, 0.3) * s, y: y - 0.3 * s, vx: R(-0.3, 0.3) * s, vy: R(-1.8, -0.9) * s, drag: 0.4, k: PT.smoke, c: [0.24, 0.22, 0.22], s0: 0.5 * s, s1: 1.7 * s, life: R(1, 1.7), a: 0.45, delay: R(0.2, 0.5), rot: R(0, 6), vr: R(-0.6, 0.6) }));
@@ -95,8 +115,13 @@ export class Effects {
   streak(el, x, y, dx, dy, s, n = 1) {
     const c = COLORS[el]; this.many(9 * n, (i) => { const d = i % 2 ? 1 : -1, v = R(5, 11) * s * d; return { x: x + dx * R(-0.6, 0.6) * s + dy * R(-0.22, 0.22) * s, y: y + dy * R(-0.6, 0.6) * s + dx * R(-0.22, 0.22) * s, vx: dx * v, vy: dy * v, drag: 5, k: PT.spark, align: true, c: [1, 1, 1], c1: c, s0: R(0.45, 0.85) * s, s1: 0.1 * s, life: R(0.25, 0.45), glow: true, a: 0.9 }; });
   }
-  // energia convergindo antes do impacto
-  gather(el, x, y, s) { this.many(16, (i, n) => { const a = (i / n) * 6.28 + R(-0.2, 0.2), d = R(1.6, 2.6) * s, l = R(0.16, 0.26); return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: (-Math.cos(a) * d) / l, vy: (-Math.sin(a) * d) / l, drag: 0, k: PT.spark, align: true, c: COLORS[el], s0: 0.6 * s, s1: 0.2 * s, life: l, glow: true }; }); }
+  // cada elemento se prepara do seu jeito, um instante antes do impacto
+  gather(el, x, y, s) {
+    if (el === 0) this.many(14, () => ({ x: x + R(-1.5, 1.5) * s, y: y + R(0.6, 1.8) * s, vx: R(-1, 1) * s, vy: R(-9, -5) * s, drag: 0.5, swirl: R(-4, 4), k: PT.dot, c: [1, 0.85, 0.4], c1: [1, 0.25, 0], s0: R(0.08, 0.18) * s, s1: 0, life: R(0.22, 0.4), glow: true })); // brasas subindo
+    else if (el === 1) this.many(14, () => { const dx = R(-2, 2) * s, dy = R(-2.4, -0.8) * s, l = R(0.18, 0.28); return { x: x + dx, y: y + dy, vx: -dx / l, vy: -dy / l, drag: 0, k: PT.drop, align: true, c: pick(PAL[1]), s0: R(0.18, 0.34) * s, s1: 0.1 * s, life: l }; }); // chuva para dentro
+    else if (el === 2) this.many(12, () => ({ x: x + R(-1.6, 1.6) * s, y: y + R(0.3, 1) * s, vx: R(-0.8, 0.8) * s, vy: R(-5, -2) * s, g: 9 * s, k: pick([PT.shard, PT.shard2]), c: pick([[0.8, 0.62, 0.45], [0.62, 0.46, 0.33]]), s0: R(0.12, 0.3) * s, s1: 0.1 * s, life: R(0.3, 0.5), rot: R(0, 6), vr: R(-14, 14) })); // o chão treme e levanta
+    else this.many(12, () => { const d = Math.random() < 0.5 ? -1 : 1; return { x: x - d * R(1.5, 3) * s, y: y + R(-0.9, 0.9) * s, vx: d * R(10, 16) * s, vy: 0, drag: 1, swirl: R(-2, 2), k: PT.spark, align: true, c: [1, 1, 1], s0: R(0.5, 1.1) * s, s1: 0.2 * s, life: R(0.2, 0.32), glow: true, a: 0.5 }; }); // correntes de lado
+  }
   rays(x, y, c, size, dur = 0.7) { if (this.crowded()) return; this.r.addFx({ kind: 'burst', el: 6, x, y, w: size, h: size, dur, e0: 0, color: c }); }
   punch(z) { if (!this.calm) this.r.zoom = Math.max(this.r.zoom, z); }
   aura(c, a) { if (a > this.r.edge[3]) this.r.edge = [...c, a]; }
@@ -134,7 +159,7 @@ export class Effects {
   pop(el, x, y, s, n = 1) {
     if (el < 4 && this.forms[el]) { this.popForm(el, this.forms[el], x, y, s, n); n *= 0.4; }
     const pal = PAL[Math.min(el, 4)];
-    this.glow(x, y, COLORS[Math.min(el, 5)], s * 1.5, 0.28, 0.32);
+    this.glow(x, y, COLORS[Math.min(el, 5)], s * 1.5, 0.28, (el === 3 ? 0.16 : 0.32) * Math.min(1, n));
     if (el === 0) {
       this.many(6 * n, () => ({ x: x + R(-0.25, 0.25) * s, y: y + R(-0.1, 0.3) * s, vx: R(-0.8, 0.8) * s, vy: R(-3.4, -1) * s, drag: 1.8, k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.12, 0.02], s0: R(0.45, 0.8) * s, s1: 0.2 * s, life: R(0.3, 0.6), glow: true, a: 0.3, rot: R(0, 6), vr: R(-2, 2) }));
       this.many(7 * n, () => ({ x, y, vx: R(-3.5, 3.5) * s, vy: R(-6, 0.5) * s, g: -1.5 * s, drag: 2, k: PT.dot, c: pick(pal), c1: [1, 0.2, 0], s0: R(0.06, 0.13) * s, s1: 0, life: R(0.5, 1.1), glow: true, swirl: R(-3, 3) }));
@@ -148,9 +173,9 @@ export class Effects {
       this.many(3 * n, () => ({ x, y, vx: R(-2.4, 2.4) * s, vy: R(-3, -1) * s, g: 2.4 * s, drag: 2, k: PT.leaf, c: pick([[0.45, 0.85, 0.2], [0.7, 0.95, 0.3], [0.25, 0.65, 0.2]]), s0: R(0.18, 0.3) * s, s1: 0.12 * s, life: R(0.8, 1.4), rot: R(0, 6), vr: R(-5, 5), swirl: R(-2, 2) }));
       this.many(2 * n, () => ({ x: x + R(-0.2, 0.2) * s, y: y + 0.2 * s, vx: R(-1.2, 1.2) * s, vy: -0.4 * s, k: PT.smoke, c: [0.68, 0.54, 0.4], s0: 0.5 * s, s1: 1.5 * s, life: R(0.6, 1), a: 0.5, rot: R(0, 6), vr: R(-1, 1) }));
     } else if (el === 3) {
-      this.many(7 * n, (i, t) => { const a = (i / t) * 6.28, v = R(2, 4.4) * s; return { x: x + Math.cos(a) * 0.2 * s, y: y + Math.sin(a) * 0.2 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, k: PT.wisp, c: pick(pal), s0: R(0.3, 0.6) * s, s1: 0.9 * s, life: R(0.35, 0.6), glow: true, a: 0.6, rot: a, vr: 9, swirl: 7 }; });
+      this.many(7 * n, (i, t) => { const a = (i / t) * 6.28, v = R(2, 4.4) * s; return { x: x + Math.cos(a) * 0.2 * s, y: y + Math.sin(a) * 0.2 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, k: PT.spark, align: true, c: pick(pal), s0: R(0.35, 0.7) * s, s1: 0.2 * s, life: R(0.35, 0.6), glow: true, a: 0.6, rot: a, vr: 9, swirl: 7 }; });
       this.many(2 * n, () => ({ x, y, vx: R(-2, 2) * s, vy: R(-2.6, -0.6) * s, g: 1.2 * s, drag: 1.8, k: PT.feather, c: [1, 1, 1], s0: R(0.2, 0.32) * s, s1: 0.2 * s, life: R(0.8, 1.4), rot: R(0, 6), vr: R(-4, 4), swirl: R(-3, 3) }));
-      this.many(3 * n, () => ({ x, y, vx: R(-3.5, 3.5) * s, vy: R(-2, 1) * s, drag: 2.4, swirl: 5, k: PT.smoke, c: [0.95, 0.93, 1], s0: 0.35 * s, s1: 1.3 * s, life: R(0.4, 0.75), a: 0.35, rot: R(0, 6), vr: 3 }));
+      this.many(3 * n, () => ({ x, y, vx: R(-3.5, 3.5) * s, vy: R(-2, 1) * s, drag: 2.4, swirl: 5, k: PT.smoke, c: [0.95, 0.93, 1], s0: 0.35 * s, s1: 1.3 * s, life: R(0.35, 0.6), a: 0.2, rot: R(0, 6), vr: 3 }));
     } else {
       this.many(12, () => { const a = R(0, 6.28), v = R(2, 7) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, k: PT.star, c: pick(PAL[4]), s0: R(0.3, 0.6) * s, life: R(0.4, 0.9), glow: true, drag: 2.5 }; });
     }
@@ -162,7 +187,7 @@ export class Effects {
       this.gather(el, x, y, s); this.signature(el, x, y, 4.6 * s, 1.25); this.pop(el, x, y, s, 0.45); this.matter(el, x, y, 3.6 * s, { dur: 0.7 }); this.r.wave(x, y, 8, 520, 0.5); this.shake(4); this.punch(0.012);
       this.many(14, (i, n) => { const a = (i / n) * 6.28 + 0.4; return { x: x + Math.cos(a) * 1.5 * s, y: y + Math.sin(a) * 1.5 * s, vx: -Math.cos(a) * 5.5 * s, vy: -Math.sin(a) * 5.5 * s, drag: 0.4, swirl: 4, k: PT.dot, c: COLORS[el], s0: 0.12 * s, s1: 0.1 * s, life: 0.3, glow: true, a: 0.6, delay: 0.95 + i * 0.006 }; }); // sugada final
     }
-    if (el > 3) this.glow(x, y, COLORS[el], 2.2 * s, 0.35, 0.4);
+    this.light(x, y, COLORS[el], 4 * s, 1.2, 0.6); if (el > 3) this.glow(x, y, COLORS[el], 2.2 * s, 0.35, 0.4);
   }
 
   // varredura de linha/coluna
@@ -173,7 +198,15 @@ export class Effects {
     if ((el === 1 && form === 1) || (el === 2 && form === 1) || (el === 0 && form === 2)) this.r.addFx({ kind: 'beam', el: 4, x: dir === 'h' ? x + mid : x, y: dir === 'v' ? y + mid : y, w, h: s * 2.7, rot, e0, e1, dur: 0.95, color: [[1, 0.25, 0.12], [0.45, 0.8, 1], [0.1, 0.85, 0.4]][el] });
     if (el === 3 && form === 1) for (const d of [-0.18, 0.18]) this.bolt(dir === 'h' ? x - (e0 + 0.5) * s : x + d * s, dir === 'v' ? y - (e0 + 0.5) * s : y + d * s, dir === 'h' ? x + (e1 + 0.5) * s : x - d * s, dir === 'v' ? y + (e1 + 0.5) * s : y - d * s, s * 1.3, [0.75, 0.65, 1]);
     if (el === 0 && form === 1) this.rays(x, y, COLORS[0], 7 * s, 0.7);
-    this.punch(0.012); this.aura(COLORS[el], 0.35);
+    this.punch(0.012); this.aura(COLORS[el], 0.35); this.dim(0.3); this.light(x, y, COLORS[el], 5 * s, 1.3, 0.5);
+    // duas frentes de matéria correm até as bordas, soltando rastro e luz
+    for (const [d, e] of [[-1, e0], [1, e1]]) {
+      if (e < 1) continue; const v = 26 * s, T = (e + 0.8) / 26, vx = dir === 'h' ? d * v : 0, vy = dir === 'v' ? d * v : 0;
+      if (el === 3) this.r.addFx({ kind: 'burst', el: 3, x, y, w: 3 * s, h: 3 * s, dur: T + 0.2, e0: 0, color: COLORS[3], vx, vy });
+      else this.r.addFx({ kind: 'burst', el: 5, x, y, w: 3.1 * s, h: 3.1 * s, rot: 0, dur: T + 0.3, e0: el === 0 ? 1 : 0, e1: el === 1 ? 0.5 : 0.95, color: [[0.3, 0.26, 0.25], [0.85, 0.95, 1], [0.6, 0.47, 0.34]][el], vx, vy });
+      for (let i = 1; i <= e; i++) setTimeout(() => { const X = x + (dir === 'h' ? d * i * s : 0), Y = y + (dir === 'v' ? d * i * s : 0); this.light(X, Y, COLORS[el], 2.4 * s, 1.2, 0.35); if (i === e) { this.light(X, Y, COLORS[el], 3.5 * s, 1.3, 0.4); this.many(12, () => ({ x: X, y: Y, vx: vx * R(0.05, 0.3) + R(-3, 3) * s, vy: vy * R(0.05, 0.3) + R(-5, 2) * s, g: 14 * s, drag: 0.8, k: [PT.dot, PT.drop, PT.shard, PT.spark][el], align: el === 1 || el === 3, c: pick(PAL[el]), s0: R(0.12, 0.34) * s, life: R(0.4, 0.8), glow: el === 0 || el === 3, vr: R(-8, 8) })); }
+      }, (i / 28) * 1000);
+    }
     this.r.addFx({ kind: 'beam', el, x: dir === 'h' ? x + mid : x, y: dir === 'v' ? y + mid : y, w, h: s * (el === 2 ? 2.7 : 3), rot, e0, e1, dur });
     this.glow(x, y, COLORS[el], 3 * s, 0.3, 0.3); this.matter(el, x, y, 3.8 * s, { dur: 0.8 }); this.shake(el === 2 ? 9 : 5);
     if (el === 0 || el === 2) for (let i = -e0; i <= e1; i += 2) this.many(2, () => ({ x: x + (dir === 'h' ? (i + R(-0.5, 0.5)) * s : 0), y: y + (dir === 'v' ? (i + R(-0.5, 0.5)) * s : 0), vx: R(-0.6, 0.6) * s, vy: R(-1.6, -0.5) * s, drag: 0.6, k: PT.smoke, c: el ? [0.62, 0.5, 0.37] : [0.24, 0.22, 0.22], s0: 0.6 * s, s1: 1.9 * s, life: R(0.9, 1.5), a: 0.4, delay: 0.3 + Math.abs(i) * 0.03, rot: R(0, 6), vr: R(-0.7, 0.7) })); this.r.wave(x, y, 7, 900, 0.5);
@@ -184,15 +217,16 @@ export class Effects {
       if (el === 0) return { x: px, y: py, vx, vy: vy - 2 * s, delay, k: Math.random() < 0.4 ? PT.flame : PT.spark, align: true, c: [1, 0.8, 0.3], c1: [1, 0.15, 0], s0: R(0.2, 0.55) * s, life: R(0.35, 0.9), glow: true, a: 0.6, g: -3 * s };
       if (el === 1) return { x: px, y: py, vx, vy: vy - 2 * s, delay, k: Math.random() < 0.7 ? PT.drop : PT.bubble, align: true, c: pick(PAL[1]), s0: R(0.12, 0.34) * s, s1: 0.1 * s, life: R(0.4, 0.8), g: 12 * s };
       if (el === 2) return { x: px, y: py, vx: vx * 0.5, vy: vy * 0.6 - 3 * s, delay, k: pick([PT.shard, PT.shard2, PT.smoke]), c: pick(PAL[2]), s0: R(0.14, 0.4) * s, s1: 0.2 * s, life: R(0.4, 0.9), g: 13 * s, rot: R(0, 6), vr: R(-9, 9), a: 0.9 };
-      return { x: px, y: py, vx: vx * 1.6, vy: vy, delay, k: pick([PT.wisp, PT.spark, PT.feather]), align: true, c: pick(PAL[3]), s0: R(0.25, 0.6) * s, life: R(0.35, 0.8), glow: true, a: 0.4, swirl: R(-7, 7) };
+      return { x: px, y: py, vx: vx * 1.6, vy: vy, delay, k: pick([PT.spark, PT.spark, PT.feather]), align: true, c: pick(PAL[3]), s0: R(0.25, 0.6) * s, life: R(0.35, 0.8), glow: true, a: 0.4, swirl: R(-7, 7) };
     });
   }
 
   bomb(el, x, y, s, r) {
+    this.dim(0.3 + r * 0.08); this.light(x, y, COLORS[Math.min(el, 5)], (r * 2 + 3.4) * s, 1.7, 0.7);
     if (el > 3) this.r.addFx({ kind: 'burst', el: 4, x, y, w: (r * 2 + 2.4) * s, h: (r * 2 + 2.4) * s, dur: 0.8, rot: 0, e0: 0 });
-    const bc = COLORS[Math.min(el, 5)]; if (this.r.time > this.hush) this.signature(el, x, y, Math.min(r * 2 + 3.2, 7.5) * s, 1.05, true); if (el < 4) this.matter(el, x, y, Math.min(r * 2 + 3.6, 9) * s, { dur: 1 + r * 0.15 }); this.many(6 + r * 4, (i, n) => { const a = (i / n) * 6.28 + R(-0.15, 0.15), v = R(7, 13) * (0.7 + r * 0.3) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3.2, k: PT.spark, align: true, c: [1, 1, 1], c1: bc, s0: R(0.6, 1.1) * s, s1: 0.1 * s, life: R(0.35, 0.6), glow: true, a: 0.6 }; }); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
+    const bc = COLORS[Math.min(el, 5)]; if (this.r.time > this.hush) this.signature(el, x, y, Math.min(r * 2 + 3.2, 7.5) * s, 1.05, true); if (el < 3) this.matter(el, x, y, Math.min(r * 2 + 3.6, 9) * s, { dur: 1 + r * 0.15 }); this.many(6 + r * 4, (i, n) => { const a = (i / n) * 6.28 + R(-0.15, 0.15), v = R(7, 13) * (0.7 + r * 0.3) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 3.2, k: PT.spark, align: true, c: [1, 1, 1], c1: bc, s0: R(0.6, 1.1) * s, s1: 0.1 * s, life: R(0.35, 0.6), glow: true, a: 0.6 }; }); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
     if (el === 3 && this.forms[3] === 1) for (let i = 0; i < 5; i++) { const a = R(0, 6.28); this.bolt(x, y, x + Math.cos(a) * (r + 1) * s, y + Math.sin(a) * (r + 1) * s, s, [0.8, 0.7, 1]); }
-    this.r.wave(x, y, 9 + r * 4, 520 + r * 120, 0.6 + r * 0.12); this.shake(7 + r * 4); this.glow(x, y, COLORS[Math.min(el, 5)], (r * 2 + 2) * s, 0.3, 0.45);
+    this.r.wave(x, y, 9 + r * 4, 520 + r * 120, 0.6 + r * 0.12); this.shake(7 + r * 4); this.glow(x, y, COLORS[Math.min(el, 5)], (r * 2 + 2) * s, 0.3, el === 3 ? 0.12 : 0.4);
     for (let i = 0; i < 2 + r; i++) this.pop(el, x + R(-r, r) * 0.6 * s, y + R(-r, r) * 0.6 * s, s, 1.2);
     this.r.chroma = Math.max(this.r.chroma, 1 + r);
   }
@@ -200,19 +234,26 @@ export class Effects {
   bolt(x0, y0, x1, y1, s, color) {
     const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (l < 1) return; const h = s * 1.5;
     this.r.addFx({ kind: 'bolt', x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: l, h, rot: Math.atan2(dy, dx), e0: (l / h) * 2, color, dur: 0.42 });
-    this.glow(x1, y1, color, 1.6 * s, 0.35, 0.4);
+    this.glow(x1, y1, color, 1.6 * s, 0.35, 0.4); this.light(x1, y1, color, 2.4 * s, 1.2, 0.35);
   }
 
   nova(x, y, s, span) {
-    this.rays(x, y, [1, 0.92, 0.7], span * s * 3, 1.6); this.punch(0.07); this.aura([1, 0.85, 0.5], 1);
-    this.r.addFx({ kind: 'burst', el: 4, x, y, w: span * s * 2.4, h: span * s * 2.4, dur: 1.5, rot: 0, e0: 0 }); this.flash([1, 1, 1], 0.6); this.shake(18); this.r.chroma = 5;
+    this.dim(0.6); [0, 1, 2, 3].forEach((e) => setTimeout(() => this.light(x, y, COLORS[e], span * s, 1.4, 0.8), e * 160));
+    this.rays(x, y, [1, 0.92, 0.7], span * s * 2.4, 1.2); this.punch(0.07); this.aura([1, 0.85, 0.5], 0.7);
+    this.r.addFx({ kind: 'burst', el: 4, x, y, w: span * s * 1.25, h: span * s * 1.25, dur: 1.1, rot: 0, e0: 0 }); this.flash([1, 1, 1], 0.25); this.shake(18); this.r.chroma = 3;
+    // os quatro elementos irrompem, um em cada canto, e varrem o tabuleiro
+    [[0, -1, -1], [3, 1, -1], [1, 1, 1], [2, -1, 1]].forEach(([e, dx, dy], i) => setTimeout(() => {
+      const X = x + dx * span * 0.26 * s, Y = y + dy * span * 0.26 * s; this.r.addFx({ kind: 'burst', el: 10 + e * 3 + this.forms[e], x: X, y: Y, w: 5 * s, h: 5 * s, dur: 1.2, e0: 1, color: COLORS[e] });
+      const col = [[0.3, 0.26, 0.25], [0.86, 0.95, 1], [0.6, 0.47, 0.34]][e], v = 7 * s;
+      this.r.addFx({ kind: 'burst', el: e === 3 ? 3 : 5, x: X, y: Y, w: 4.2 * s, h: 4.2 * s, rot: 0, dur: 0.9, e0: e === 0 ? 1 : 0, e1: 0.6, color: col ?? COLORS[3], vx: dx * v, vy: dy * v * 0.6 }); this.shake(9); this.light(X, Y, COLORS[e], 5 * s, 1.4, 0.7);
+    }, 140 + i * 130));
     [0, 0.15, 0.3].forEach((d) => setTimeout(() => this.r.wave(x, y, 24, 620, 1.1), d * 1000));
     this.many(110, (i) => { const a = R(0, 6.28), v = R(4, 17) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 1.7, k: i % 2 ? PT.spark : PT.star, align: true, c: PAL[4][i % 4], s0: R(0.4, 1) * s, life: R(0.8, 1.6), glow: true, swirl: 2.5, delay: R(0, 0.3) }; });
   }
 
   // assinatura extra das fusões entre dois elementos
   fusion(a, b, x, y, s) {
-    const key = [a, b].sort().join(''), sp = 3.2 * s; 
+    const key = [a, b].sort().join(''), sp = 3.2 * s; this.dim(0.55); this.light(x - 2 * s, y, COLORS[a], 6 * s, 1.6, 1.1); this.light(x + 2 * s, y, COLORS[b], 6 * s, 1.6, 1.1);
     // as animações dos dois elementos lado a lado; iguais: uma só, enorme
     this.gather(a, x, y, s * 1.6); this.gather(b, x, y, s * 1.3); this.hush = this.r.time + 0.9;
     if (a === b) this.signature(a, x, y, 7.6 * s, 1.4, true); else { this.signature(a, x - 1.25 * s, y, 5.6 * s, 1.35, true); this.signature(b, x + 1.25 * s, y, 5.6 * s, 1.35, true); } this.punch(0.035);
@@ -225,11 +266,11 @@ export class Effects {
     else if (key === '02') { cloud([0.2, 0.1, 0.1], 12); this.many(40, () => ({ x, y, vx: R(-7, 7) * s, vy: R(-13, -3) * s, g: 19 * s, drag: 0.3, k: PT.shard, c: [1, 0.6, 0.1], c1: [0.5, 0.05, 0], s0: R(0.2, 0.5) * s, s1: 0.1 * s, life: R(0.7, 1.2), glow: true, vr: 8 })); } // magma
     else if (key === '03') this.many(70, (i) => { const an = i * 0.4; return { x: x + Math.cos(an) * i * 0.03 * s, y: y + Math.sin(an) * i * 0.03 * s, vx: Math.cos(an) * 6 * s, vy: Math.sin(an) * 6 * s, drag: 1, k: PT.flame, c: [1, 0.7, 0.2], c1: [1, 0.1, 0], s0: R(0.5, 1.1) * s, life: R(0.6, 1.1), glow: true, a: 0.5, swirl: 7, delay: i * 0.004 }; }); // tornado de fogo
     else if (key === '12') this.many(60, () => ({ x: x + R(-1, 1) * sp, y: y + R(-1, 1) * sp, vx: R(-2, 2) * s, vy: R(-5, -1) * s, g: 3 * s, k: PT.leaf, c: pick([[0.4, 0.9, 0.2], [0.75, 1, 0.35], [1, 0.6, 0.8]]), s0: 0.05 * s, s1: R(0.3, 0.55) * s, life: R(0.8, 1.6), rot: R(0, 6), vr: R(-5, 5), swirl: R(-3, 3), delay: R(0, 0.2) })); // selva
-    else if (key === '13') { cloud([0.85, 0.94, 1], 16); this.many(60, () => ({ x, y, vx: R(-9, 9) * s, vy: R(-9, 9) * s, drag: 1.6, k: pick([PT.ice, PT.star]), c: [0.8, 0.95, 1], s0: R(0.2, 0.5) * s, s1: 0.1 * s, life: R(0.7, 1.4), rot: R(0, 6), vr: 5, swirl: 4, glow: Math.random() < 0.5 })); } // nevasca
+    else if (key === '13') { cloud([0.85, 0.94, 1], 7, PT.smoke, { a: 0.2, swirl: 5 }); this.many(60, () => ({ x, y, vx: R(-9, 9) * s, vy: R(-9, 9) * s, drag: 1.6, k: pick([PT.ice, PT.star]), c: [0.8, 0.95, 1], s0: R(0.2, 0.5) * s, s1: 0.1 * s, life: R(0.7, 1.4), rot: R(0, 6), vr: 5, swirl: 4, glow: Math.random() < 0.5 })); } // nevasca
     else if (key === '23') cloud([0.86, 0.68, 0.4], 46, PT.smoke, { swirl: 5, a: 0.5 }); // areia
     // volumes próprios de cada fusão
-    const V = { '00': [[9, [0.25, 0.22, 0.21], 1, 1.7], [7, [0.2, 0.18, 0.18], 1, 1.3]], 11: [[9, [0.85, 0.95, 1], 0, 1.5]], 22: [[10, [0.58, 0.45, 0.32], 0, 1.9]], 33: [[7, [0.92, 0.9, 1], 0, 1.3]], '01': [[10, [0.96, 0.98, 1], 0, 2.1], [6.5, [0.9, 0.94, 1], 0.35, 1.4]], '02': [[8, [0.2, 0.17, 0.16], 1, 1.8]], '03': [[8, [0.24, 0.21, 0.2], 1, 1.5]], 12: [[7, [0.55, 0.72, 0.5], 0, 1.4]], 13: [[10, [0.92, 0.97, 1], 0, 2]], 23: [[10.5, [0.8, 0.63, 0.42], 0, 2.1], [7, [0.7, 0.55, 0.36], 0, 1.6]] }[key];
-    V.forEach(([w, c, heat, dur], i) => this.cloud(x + (i ? R(-1, 1) * s : 0), y - i * 0.8 * s, w * s, c, { heat, dur, dens: heat ? 1 : 0.7, delay: i * 0.18 })); if (b === 3 || a === 3) this.gust(x, y, 9 * s, 1.1);
+    const V = { '00': [[9, [0.25, 0.22, 0.21], 1, 1.7], [7, [0.2, 0.18, 0.18], 1, 1.3]], 11: [[9, [0.85, 0.95, 1], 0, 1.5]], 22: [[10, [0.58, 0.45, 0.32], 0, 1.9]], 33: [], '01': [[10, [0.96, 0.98, 1], 0, 2.1], [6.5, [0.9, 0.94, 1], 0.35, 1.4]], '02': [[8, [0.2, 0.17, 0.16], 1, 1.8]], '03': [[5, [0.24, 0.21, 0.2], 1, 1.5]], 12: [[7, [0.55, 0.72, 0.5], 0, 1.4]], 13: [[6.5, [0.75, 0.88, 1], 0, 1.3]], 23: [[10.5, [0.8, 0.63, 0.42], 0, 2.1], [7, [0.7, 0.55, 0.36], 0, 1.6]] }[key];
+    V.forEach(([w, c, heat, dur], i) => this.cloud(x + (i ? R(-1, 1) * s : 0), y - i * 0.8 * s, w * s, c, { heat, dur: dur * 0.85, dens: heat ? 0.9 : a === 3 || b === 3 ? 0.3 : 0.45, delay: 0.12 + i * 0.18 })); if (b === 3 || a === 3) this.gust(x, y, 7 * s, 0.9);
     this.flash(COLORS[a].map((v, i) => (v + COLORS[b][i]) / 2), 0.25);
   }
 
@@ -278,6 +319,8 @@ export class Effects {
       if (k >= 1) { c.dead = true; this.ring(c.x1, c.y1, c.c, 14, 62, 0.35, 0.8); this.many(6, () => ({ x: c.x1, y: c.y1, vx: R(-130, 130), vy: R(-130, 130), k: PT.star, c: c.c, s0: R(10, 20), life: 0.4, glow: true, drag: 4 })); c.done?.(); }
     }
     this.comets = this.comets.filter((c) => !c.dead);
+    for (const l of this.lights) l.t += dt; this.lights = this.lights.filter((l) => l.t < l.life); this.shade *= Math.exp(-dt * 3.2);
+    for (const f of this.frags) { f.t += dt; f.vy += f.g * dt; f.vx *= Math.exp(-dt); f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; } this.frags = this.frags.filter((f) => f.t < f.life);
     const out = [];
     for (const p of this.p) {
       if (p.delay > 0) { p.delay -= dt; out.push(p); continue; }

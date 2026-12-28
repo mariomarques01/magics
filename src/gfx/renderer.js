@@ -87,7 +87,7 @@ export class Renderer {
     this.batchP = mk(SH.BATCH_FS, SH.BATCH_VS);
     pend.forEach((p) => this.link(p));
 
-    this.sprites = new Batch(this, 900);
+    this.sprites = new Batch(this, 1800);
     this.partA = new Batch(this, 2600);
     this.partG = new Batch(this, 2600);
     this.atlas = this.target(TILE * COLS, TILE * ROWS);
@@ -333,7 +333,7 @@ export class Renderer {
     gl.uniform4fv(u['W[0]'], W); gl.uniform2f(u.res, this.canvas.width, this.canvas.height); gl.uniform4fv(u.F, this.flash); gl.uniform1f(u.dim, this.dim); gl.uniform4fv(u.G, this.edge); gl.uniform1f(u.zoom, 1 - this.zoom); gl.uniform1f(u.chroma, this.chroma * this.dpr);
     this.full(u); gl.activeTexture(gl.TEXTURE0);
 
-    for (const f of this.fx) f.t += dt; this.fx = this.fx.filter((f) => f.t < f.dur);
+    for (const f of this.fx) { f.t += dt; if (f.vx || f.vy) { f.x += f.vx * dt; f.y += f.vy * dt; } } this.fx = this.fx.filter((f) => f.t < f.dur);
     for (const w of this.waves) w.t += dt; this.waves = this.waves.filter((w) => w.t < w.dur);
     this.flash[3] *= Math.exp(-dt * 7); this.zoom *= Math.exp(-dt * 6); this.edge[3] *= Math.exp(-dt * 1.8); this.chroma *= Math.exp(-dt * 4);
   }

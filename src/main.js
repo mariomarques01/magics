@@ -81,9 +81,10 @@ const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
 ];
-const HELP_LIVE = [...HELP.slice(0, 3), [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], HELP[4]];
+const HELP_LIVE = [...HELP.slice(0, 3), [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], [['burn', 'steam'], 'Duas reações na mesma jogada: +1 jogada. Três ou mais: +2.']];
+const HELP_FOES = [...HELP.slice(3), [['ice', 'puddle'], 'Gelo quebrado vira poça.'], [['lava', 'ember'], 'Lava apagada vira brasa.']];
 function helpDialog(back) {
-  const list = (screen === 'game' ? board?.living : unlocked() < PER_WORLD) ? HELP_LIVE : HELP;
+  const list = [...HELP_LIVE, ...((screen === 'game' ? level : unlocked()) < PER_WORLD ? [HELP[4]] : HELP_FOES)];
   dialog(`<h2>Como jogar</h2><div class="help">${list.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
 }
 function settings() {
@@ -178,6 +179,8 @@ const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria
 view.onBlast = (ev) => {
   if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
 };
+view.onImpact = (t) => { slow = Math.max(slow, t); }; // o golpe pesa por um instante
+view.onBonus = (n) => { shown.moves = board.moves; const b = $('#orb').getBoundingClientRect(); for (let i = 0; i < n * 3; i++) fx.comet(r.W / 2, view.py(board.h / 2), b.left + b.width / 2, b.top + b.height / 2, COLORS[i % 4], i ? null : () => { hud(); play('relic'); }, i * 0.05); banner(`Reação em cadeia: +${n}`, PCOL[5], true); };
 view.onBanner = (t) => banner(t);
 view.onGoal = hud;
 // a energia do que foi coletado voa até o objetivo correspondente

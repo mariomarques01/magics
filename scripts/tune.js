@@ -18,9 +18,9 @@ const out = LEVELS.map((lv, n) => {
     const used = Array.from({ length: N }, (_, s) => autoplay(lv, s + 1, 0.55, 90)).map((r) => (r.won ? r.used : 90)).sort((a, b) => a - b);
     moves = Math.max(15, Math.ceil(q(used, 0.86 - 0.3 * (n / LEVELS.length))) + 1);
   }
-  const L = { ...lv, moves };
-  const res = Array.from({ length: N }, (_, s) => autoplay(L, s + 1000, 0.55));
-  const wins = res.filter((r) => r.won);
+  const run = () => Array.from({ length: N }, (_, s) => autoplay({ ...lv, moves }, s + 1000, 0.55)).filter((r) => r.won);
+  let wins = run();
+  while (write && wins.length < N * 0.6 && moves < 45) { moves++; wins = run(); } // nenhuma fase abaixo de 60%
   for (const r of wins) for (const _ of r.board.finale()) { /* bônus */ }
   const sc = wins.map((r) => r.board.score).sort((a, b) => a - b);
   const stars = sc.length ? [round(q(sc, 0) * 0.6), round(q(sc, 0.35)), round(q(sc, 0.75))] : [1000, 2000, 3000];

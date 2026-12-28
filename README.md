@@ -19,7 +19,9 @@ Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se a
 
 Vitórias seguidas dão peças especiais no começo da fase (varredura, depois bomba, depois prisma). Quando as jogadas acabam, dá para trocar uma ferramenta por mais 5, uma vez por partida.
 
-### Tabuleiro vivo (primeiro mundo)
+### Tabuleiro vivo
+
+Vale em todos os mundos. Além do que cada elemento deixa no chão, gelo quebrado vira poça e lava apagada vira brasa. Duas reações na mesma jogada rendem +1 jogada; três ou mais, +2.
 
 A combinação que o jogador faz deixa marca no chão: Terra planta, Água faz poça, Fogo deixa brasa.
 

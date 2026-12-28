@@ -12,6 +12,8 @@ export const WEAKNESS = { ice: FIRE, lava: WATER, stone: EARTH, fog: AIR };
 //   brasa + Água = explosão de vapor (atinge também as casas em volta)
 export const GROUND = { [FIRE]: 'ember', [WATER]: 'puddle', [EARTH]: 'plant' };
 export const REACTION = { plant: { el: FIRE, kind: 'burn' }, puddle: { el: AIR, kind: 'shock' }, ember: { el: WATER, kind: 'steam' } };
+// o obstáculo destruído também marca o chão
+const TRACE = { ice: 'puddle', lava: 'ember' };
 const EMBER_TURNS = 4;
 
 const LINE_STEP = 0.035; // atraso por célula conforme o raio avança (s)
@@ -39,7 +41,7 @@ export class Board {
     this.score = 0;
     this.chain = 0;
     this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0, plant: 0, burn: 0, shock: 0, steam: 0 };
-    this.living = !!level.living;
+    this.living = !!level.living; this.reacts = 0; // reações nesta jogada
     this.cells = [];
     const initial = { ...this.count };
     for (const row of level.map) {
@@ -199,7 +201,7 @@ export class Board {
       const c = this.cells[i], kind = c.blocker;
       c.hp = Math.max(0, c.hp - (WEAKNESS[kind] === el ? 2 : 1));
       if (kind === 'lava') this.lavaHit = true;
-      if (!c.hp) { c.blocker = null; this.count[kind]++; shielded.add(i); }
+      if (!c.hp) { c.blocker = null; this.count[kind]++; shielded.add(i); if (this.living && TRACE[kind]) setGround(i, TRACE[kind], t + 0.12); }
       this.score += 100;
       ev.damage.push({ i, kind, hp: c.hp, t, el, weak: WEAKNESS[kind] === el });
     };
@@ -212,7 +214,7 @@ export class Board {
     const react = (i, t) => {
       const kind = this.cells[i].ground, { el, kind: name } = REACTION[kind], src = 'r' + i + '@' + t;
       const cells = this.patch(i, kind === 'puddle').map((q) => ({ i: q.i, t: t + 0.12 + q.d * 0.07 }));
-      ev.reactions.push({ kind: name, el, at: i, t, cells });
+      ev.reactions.push({ kind: name, el, at: i, t, cells }); this.reacts++;
       this.count[name] += cells.length; this.score += 60 * cells.length;
       for (const q of cells) {
         setGround(q.i, name === 'burn' ? 'ember' : null, q.t);
@@ -487,7 +489,7 @@ export class Board {
     const combo = this.isCombo(a, b);
     this.swapRaw(a, b);
     if (!free) this.moves--;
-    this.chain = 0; this.lavaHit = false;
+    this.chain = 0; this.lavaHit = false; this.reacts = 0;
     yield { k: 'swap', a, b, ok: true };
     this.sow = true;
     this.lastSwap = [b, a];
@@ -518,6 +520,8 @@ export class Board {
 
   *endTurn(free) {
     if (this.won()) return;
+    // reação em cadeia: a partir da segunda na mesma jogada, ganha jogadas (até 2)
+    if (!free && this.reacts > 1) { const n = Math.min(this.reacts - 1, 2); this.moves += n; yield { k: 'bonus', n }; }
     if (!free && this.living) { const changes = this.live(); if (changes.length) yield { k: 'ground', changes }; if (this.won()) return; }
     if (!free && !this.lavaHit) {
       const opts = [];

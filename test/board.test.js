@@ -150,3 +150,21 @@ test('sequência de vitórias: as peças especiais entram sem mexer no resto', (
     assert.ok(b.possibleMoves().length > 0);
   }
 });
+
+test('chão vivo em todos os mundos: gelo vira poça e lava vira brasa', () => {
+  assert.ok(LEVELS.every((l) => l.living));
+  for (const [kind, el, ground] of [['ice', FIRE, 'puddle'], ['lava', WATER, 'ember']]) {
+    const ch = 'FWEA'[el], o = 'FWEA'.replace(ch, ''), b = board([ch + ch + o[0] + o[1], o[1] + o[2] + ch + o[2], o[0] + o[1] + o[2] + o[0], o[2] + o[0] + o[1] + o[2]]);
+    b.living = true; const c = at(b, 0, 1); c.blocker = kind; c.hp = 1; c.piece = null;
+    const it = b.play(b.idx(2, 0), b.idx(2, 1)); it.next(); it.next();
+    assert.equal(c.blocker, null, kind); assert.equal(c.ground, ground, kind);
+  }
+});
+
+test('reações em cadeia rendem no máximo 2 jogadas e só na jogada do jogador', () => {
+  for (const [reacts, free, n] of [[0, false, 0], [1, false, 0], [2, false, 1], [3, false, 2], [9, false, 2], [9, true, 0]]) {
+    const b = board(['FFWF', 'WEFE', 'EAWA', 'AWEW']); b.reacts = reacts; const m = b.moves;
+    const evs = []; for (const e of b.endTurn(free)) { evs.push(e); if (evs.length > 3) break; }
+    assert.equal(b.moves - m, n); assert.equal(evs.find((e) => e.k === 'bonus')?.n ?? 0, n);
+  }
+});

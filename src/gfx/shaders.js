@@ -63,17 +63,20 @@ void main(){ float v=p.x*.5+.5,x=v*E.x; float pin=smoothstep(0.,.14,v)*smoothste
 // ---------------------------------------------------------------- LOTES E PÓS
 export const BATCH_VS = HEAD + `
 in vec2 a; in vec4 i0; in vec4 i1; in vec4 i2; in vec2 i3; uniform vec4 P; // P: escala, deslocamento
-out vec2 uv; out vec4 c; out float fl;
-void main(){ vec2 q=(a-.5)*i0.zw; float s=sin(i3.x),k=cos(i3.x); q=vec2(q.x*k-q.y*s,q.x*s+q.y*k)+i0.xy; gl_Position=vec4(q*P.xy+P.zw,0,1);
+out vec2 uv,q0; out vec4 c; out float fl;
+void main(){ q0=a-.5; vec2 q=(a-.5)*i0.zw; float s=sin(i3.x),k=cos(i3.x); q=vec2(q.x*k-q.y*s,q.x*s+q.y*k)+i0.xy; gl_Position=vec4(q*P.xy+P.zw,0,1);
   uv=mix(i1.xy,i1.zw,a); c=i2; fl=i3.y; }`;
-export const BATCH_FS = HEAD + `in vec2 uv; in vec4 c; in float fl; out vec4 o; uniform sampler2D X; void main(){ vec4 t=texture(X,uv); t.rgb=mix(t.rgb,vec3(t.a),fl); o=t*c; }`;
+export const BATCH_FS = HEAD + `in vec2 uv,q0; in vec4 c; in float fl; out vec4 o; uniform sampler2D X; float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void main(){ vec4 t=texture(X,uv); if(fl<2.) t.rgb=mix(t.rgb,vec3(t.a),fl); else { // caco: pedaço da própria peça recortado num polígono irregular, com quina iluminada
+  float s=floor(fl),d=-1.,e=-1.,li=0.; for(int i=0;i<5;i++){ float k=float(i),a=(k+.7*h(s+k))*1.2566; vec2 n=vec2(cos(a),sin(a)); float v=dot(q0,n)-(.2+.2*h(s*1.7+k)); if(v>d){ e=d; d=v; li=dot(n,vec2(-.5,-.8)); } else e=max(e,v); }
+  t*=smoothstep(.012,-.012,d); t.rgb+=t.a*(smoothstep(-.09,-.01,d)*(.12+.5*li)); t.rgb=max(t.rgb,0.); } o=t*c; }`;
 
 export const LAYER_FS = HEAD + `in vec2 p; out vec4 o; uniform sampler2D X; void main(){ vec2 e=.8/vec2(textureSize(X,0)),u=p*.5+.5; o=(texture(X,u+e)+texture(X,u-e)+texture(X,u+vec2(e.x,-e.y))+texture(X,u+vec2(-e.x,e.y)))*.25; }`;
 export const COPY_FS = HEAD + `in vec2 p; out vec4 o; uniform sampler2D X; void main(){ o=vec4(texture(X,p*.5+.5).rgb,0.); }`;
 export const BRIGHT_FS = HEAD + `in vec2 p; out vec4 o; uniform sampler2D X; uniform vec2 px; void main(){ vec2 u=p*.5+.5; vec4 s=vec4(0); for(int i=0;i<4;i++){ vec4 t=texture(X,u+px*vec2(i%2==0?-1.:1.,i<2?-1.:1.)); vec3 k=t.rgb*clamp(t.a,0.,1.); s+=vec4(k/max(1.,max(k.r,max(k.g,k.b))),1.); } o=s*.25; }`;
 export const BLUR_FS = HEAD + `in vec2 p; out vec4 o; uniform sampler2D X; uniform vec2 px; void main(){ vec2 u=p*.5+.5; vec3 s=texture(X,u).rgb*.227; s+=(texture(X,u+px*1.385).rgb+texture(X,u-px*1.385).rgb)*.316; s+=(texture(X,u+px*3.231).rgb+texture(X,u-px*3.231).rgb)*.0703; o=vec4(s,1); }`;
 export const POST_FS = HEAD + `in vec2 p; out vec4 o; uniform sampler2D X,B1,B2; uniform vec2 res; uniform vec4 W[8]; uniform vec4 F; uniform vec4 G; uniform float dim,chroma,zoom;
-void main(){ vec2 u=.5+p*.5*zoom, px=u*res, off=vec2(0); for(int i=0;i<8;i++){ if(W[i].w<=0.) continue; vec2 d=px-W[i].xy; float l=length(d)+.01; float k=(l-W[i].z)/(W[i].z*.18+14.); off-=d/l*exp(-k*k)*W[i].w; }
+void main(){ vec2 u=.5+p*.5*zoom, px=u*res, off=vec2(0); for(int i=0;i<8;i++){ if(W[i].w<=0.) continue; vec2 d=px-W[i].xy; float l=length(d)+.01; float k=(l-W[i].z)/(W[i].z*.18+14.); off-=d/l*exp(-k*k)*W[i].w*smoothstep(0.,res.x*.2,W[i].z); }
   vec2 v=u+off/res; float ch=chroma+length(off)*.12; vec2 cd=(u-.5)*ch*2./res.y+off*.25/res; vec3 c=vec3(texture(X,v+cd).r,texture(X,v).g,texture(X,v-cd).b);
   vec3 b=texture(B1,v).rgb*.55+texture(B2,v).rgb*.55; c+=b*(1.-clamp(c,0.,1.)*.75); float m=max(c.r,max(c.g,c.b)); if(m>1.) c=mix(c/m,vec3(1),smoothstep(1.3,5.,m)*.8); // luz forte satura na cor do elemento, não em branco
   c=mix(c,F.rgb,F.a); vec2 q=p*.5; c*=1.-dot(q,q)*.42; float ed=smoothstep(.3,.5,max(abs(q.x)+.0,abs(q.y)+.02)); c+=G.rgb*G.a*ed*ed*.55*(1.-c*.7); c*=1.-dim; o=vec4(c,1); }`;
