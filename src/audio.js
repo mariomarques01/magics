@@ -10,24 +10,28 @@ const raw = {}, bufs = {}, last = {};
 const queue = Object.keys(SOUNDS);
 (function prep() { const n = queue.shift(); if (!n) return; raw[n] ??= render(n); setTimeout(prep, 12); })();
 
-const toBuf = ([l, r]) => { const b = ctx.createBuffer(2, l.length, SR); b.getChannelData(0).set(l); b.getChannelData(1).set(r); return b; };
+const toBuf = ([l, r], rate = SR) => { const b = ctx.createBuffer(2, l.length, rate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); return b; };
 const buf = (n) => (bufs[n] ??= toBuf((raw[n] ??= render(n))));
 
-export function unlockAudio() {
+// Som é enfeite: nenhuma falha de áudio pode impedir o jogo de funcionar.
+let broken = false;
+function safe(f) { if (broken) return; try { f(); } catch (e) { broken = true; console.warn('Áudio desativado:', e); } }
+export const unlockAudio = () => safe(unlock);
+function unlock() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC({ latencyHint: 'interactive' });
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const lim = ctx.createDynamicsCompressor(); Object.entries({ threshold: -4, knee: 3, ratio: 14, attack: 0.002, release: 0.16 }).forEach(([k, v]) => { lim[k].value = v; }); lim.connect(ctx.destination);
   const master = G(0.95, lim);
-  const verb = ctx.createConvolver(); verb.buffer = toBuf(room()); verb.connect(master);
+  const verb = ctx.createConvolver(); verb.buffer = toBuf(room(ctx.sampleRate), ctx.sampleRate); verb.connect(master);
   sfx = G(1, master); wet = G(0.3, verb); sfx.connect(wet);
   duck = G(1, master); mus = G(0.3, duck); musWet = G(0.55, verb); duck.connect(musWet);
-  applyVolumes(); nextNote = ctx.currentTime + 0.12; setInterval(schedule, 50);
+  applyVolumes(); nextNote = ctx.currentTime + 0.12; setInterval(() => safe(schedule), 50);
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
 }
 const ramp = (p, v, t = 0.05) => p.setTargetAtTime(v, ctx.currentTime, t);
-export function applyVolumes() { if (ctx) { ramp(sfx.gain, save.sound ? 1 : 0); ramp(mus.gain, save.music ? 0.3 : 0); } }
+export function applyVolumes() { if (ctx && !broken) { ramp(sfx.gain, save.sound ? 1 : 0); ramp(mus.gain, save.music ? 0.3 : 0); } }
 export function setMusicWorld(w) { world = w; }
 export function setScene(s) { scene = s; heat = 0; }
 export function setSoundForms(f) { forms = f; }
@@ -129,9 +133,9 @@ const S = {
   lose: () => { dip(0.2, 1.4); [12, 8, 5, 3, 0].forEach((n, i) => hit('harp', { semi: song().root + n, vol: 0.5, at: i * 0.17 })); hit('bell', { semi: song().root - 12, vol: 0.28, at: 0.9 }); },
 };
 export function play(name, ...args) {
-  if (!ctx || !save.sound || ctx.state !== 'running') return;
+  if (!ctx || broken || !save.sound || ctx.state !== 'running') return;
   if (/^beam\d/.test(name)) { args = [+name[4]]; name = 'beam'; }
   const now = ctx.currentTime, key = name + (name === 'land' || name === 'zap' ? '' : args.join()), gap = { land: 0.05, collect: 0.06, zap: 0.05, rune: 0.05 }[name] ?? 0.07;
   if (now - (last[key] ?? -1) < gap) return; // evita empilhar o mesmo som
-  last[key] = now; S[name](...args);
+  last[key] = now; safe(() => S[name](...args));
 }

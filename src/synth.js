@@ -133,8 +133,9 @@ export function render(name, peak = 0.85) {
 }
 
 // Resposta da sala para a reverberação
-export function room(sec = 2.1) {
-  seed = 99; const o = make(sec);
-  for (const c of o) { let lp = 0; for (let i = 0; i < c.length; i++) { const t = i / SR, k = 0.55 * Math.exp(-t * 1.6) + 0.05; lp += ((rnd() * 2 - 1) - lp) * k; c[i] = lp * Math.exp(-t * 3.1) * Math.min(1, t / 0.012); } }
+// (a taxa precisa ser a do aparelho: o ConvolverNode recusa qualquer outra)
+export function room(sr = SR, sec = 2.1) {
+  seed = 99; const n = Math.ceil(sec * sr), o = [new Float32Array(n), new Float32Array(n)];
+  for (const c of o) { let lp = 0; for (let i = 0; i < c.length; i++) { const t = i / sr, k = 0.55 * Math.exp(-t * 1.6) + 0.05; lp += ((rnd() * 2 - 1) - lp) * k; c[i] = lp * Math.exp(-t * 3.1) * Math.min(1, t / 0.012); } }
   return o;
 }
