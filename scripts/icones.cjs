@@ -1,5 +1,5 @@
 // Gera os ícones e telas de abertura dos aplicativos com a arte do próprio jogo.
-// Com o vite na porta 5199 e o Playwright instalado:  node scripts/icones.cjs
+// Com o vite na porta 5199 e o Playwright instalado:  node scripts/icones.cjs  ("--web": só os do navegador)
 const { chromium } = require('playwright'), fs = require('node:fs'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), RES = path.join(ROOT, 'android/app/src/main/res'), IOS = path.join(ROOT, 'ios/App/App/Assets.xcassets');
 const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
@@ -21,6 +21,7 @@ const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), 
     };
   });
   const out = async (f, w, h, k, bg, round) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(await p.evaluate((a) => __make(...a), [w, h, k, bg, round]), 'base64')); };
+  if (!process.argv.includes('--web')) {
   for (const d of fs.readdirSync(RES)) for (const f of fs.readdirSync(path.join(RES, d)).filter((n) => n.endsWith('.png'))) {
     const file = path.join(RES, d, f), [w, h] = size(file);
     if (f === 'splash.png') await out(file, w, h, 0.42, 'splash'); else if (f.includes('foreground')) await out(file, w, h, 0.58, null); else await out(file, w, h, f.includes('round') ? 0.76 : 0.94, 'icon', f.includes('round'));
@@ -28,7 +29,11 @@ const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), 
   await out(path.join(IOS, 'AppIcon.appiconset/AppIcon-512@2x.png'), 1024, 1024, 0.96, 'icon');
   for (const n of ['', '-1', '-2']) await out(path.join(IOS, `Splash.imageset/splash-2732x2732${n}.png`), 1366, 1366, 0.2, 'splash');
   await out(path.join(ROOT, 'desktop/build/icon.png'), 1024, 1024, 0.96, 'icon');
+  }
   await out(path.join(ROOT, 'public/icone-512.png'), 512, 512, 0.94, 'icon');
   await out(path.join(ROOT, 'public/icone-192.png'), 192, 192, 0.94, 'icon');
+  await out(path.join(ROOT, 'public/icone-180.png'), 180, 180, 0.94, 'icon');
+  // mascarável: o sistema recorta as bordas, então a arte fica no círculo central
+  for (const n of [192, 512]) await out(path.join(ROOT, `public/icone-mascara-${n}.png`), n, n, 0.56, 'icon');
   await b.close();
 })();

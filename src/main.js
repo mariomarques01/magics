@@ -12,6 +12,7 @@ import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDa
 import { toCode, fromCode } from './core/merge.js';
 import * as cloud from './cloud.js';
 import * as os from './platform.js';
+import * as pwa from './pwa.js';
 import { earned } from './core/achievements.js';
 import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
@@ -63,10 +64,10 @@ function show(name) {
   for (const s of ['title', 'map', 'game']) $('#' + s).hidden = s !== name;
   document.body.dataset.screen = name; setScene(name === 'game' ? 'game' : 'menu');
   if (name !== 'game') { view.detach(); board = null; }
-  if (name === 'map') buildMap(); if (name === 'title') titleInfo();
+  if (name === 'map') buildMap(); if (name === 'title') { titleInfo(); pwa.update(); }
 }
 function titleInfo() {
-  const n = unlocked(), t = save.stars.reduce((a, b) => a + (b || 0), 0);
+  const n = unlocked(), t = save.stars.reduce((a, b) => a + (b || 0), 0); $('#btn-install').hidden = !pwa.canInstall();
   $('#btn-play').textContent = n ? 'Continuar' : 'Jogar!';
   $('#title-info').innerHTML = n ? `${n < LEVELS.length ? `Fase ${n + 1} · ${WORLDS[chapterOf(n)].name}` : 'Todas as fases vencidas'}<span><svg><use href="#i-star"/></svg>${t} de ${LEVELS.length * 3}</span>` : '';
 }
@@ -100,10 +101,13 @@ function settings() {
   const inGame = screen === 'game';
   const tog = (k, n) => `<button class="tog" data-do="${k}" aria-pressed="${save[k]}">${n}<i></i></button>`;
   const flip = (k) => (b) => { save[k] = !save[k]; b.setAttribute('aria-pressed', save[k]); applyVolumes(); lighten(); persistLocal(); };
-  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}${os.mobile ? tog('buzz', 'Vibração') : ''}${tog('light', 'Efeitos leves')}<button class="tog" data-do="help">Como jogar<i></i></button>${inGame ? '' : `<button class="tog" data-do="data">Meu progresso<i></i></button>${os.kind === 'steam' ? '<button class="tog" data-do="exit">Sair do jogo<i></i></button>' : ''}`}
+  dialog(`<h2>${inGame ? 'Pausa' : 'Opções'}</h2>${tog('sound', 'Efeitos sonoros')}${tog('music', 'Música')}${os.mobile ? tog('buzz', 'Vibração') : ''}${tog('light', 'Efeitos leves')}<button class="tog" data-do="help">Como jogar<i></i></button>${inGame ? '' : `<button class="tog" data-do="data">Meu progresso<i></i></button>${pwa.canInstall() ? '<button class="tog" data-do="install">Instalar jogo<i></i></button>' : ''}${os.kind === 'steam' ? '<button class="tog" data-do="exit">Sair do jogo<i></i></button>' : ''}`}
     <div class="row">${inGame ? '<button class="btn alt" data-do="quit">Sair</button>' : ''}<button class="btn" data-do="ok">${inGame ? 'Continuar' : 'Fechar'}</button></div>`, {
-    sound: flip('sound'), music: flip('music'), light: flip('light'), buzz: flip('buzz'), exit: os.quit, data: progressDialog, help: () => helpDialog(settings), ok: close, quit: () => { close(); gaveUp(); show('map'); },
+    sound: flip('sound'), music: flip('music'), light: flip('light'), buzz: flip('buzz'), exit: os.quit, install: () => { close(); pwa.install(installGuide); }, data: progressDialog, help: () => helpDialog(settings), ok: close, quit: () => { close(); gaveUp(); show('map'); },
   });
+}
+function installGuide() {
+  dialog('<h2>Instalar no iPhone</h2><ol class="howto"><li>Toque em <b>Compartilhar</b> no navegador.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Confirme em <b>Adicionar</b>.</li></ol><p>O jogo instalado pode começar do zero. Para levar seu progresso, copie o código em Opções, Meu progresso.</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>', { ok: close });
 }
 async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toastTop(done); } catch { dialog(`<h2>Copie o texto</h2><textarea readonly>${text}</textarea><div class="row"><button class="btn" data-do="ok">Fechar</button></div>`, { ok: close }); $('#dialog textarea').select(); }
@@ -395,6 +399,7 @@ document.addEventListener('pointerdown', unlockAudio, true); document.addEventLi
 ui.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.closest('#dialog')) return; play('click');
   if (b.id === 'btn-play') { show('map'); const n = unlocked(); if (n && n < LEVELS.length) intro(n); }
+  else if (b.id === 'btn-install') pwa.install(installGuide);
   else if (b.dataset.level) intro(+b.dataset.level);
   else if (b.id === 'btn-daily') dailyDialog(); else if (b.id === 'btn-event') eventDialog();
   else if (b.dataset.act === 'title') { show('title'); }
@@ -502,6 +507,7 @@ cloud.begin(() => { if (screen !== 'game') show(screen); }); // sincroniza se a 
 Promise.race([r.plate(0).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(0).ready.then(() => [1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
 
 os.begin({ back: () => command('back'), restore: (s) => { if (absorb(s) && screen !== 'game') show(screen); } });
+pwa.begin({ changed: titleInfo, ready: () => { if (screen === 'title' && $('#veil').hidden) pwa.update(); }, back: () => command('back') || screen !== 'title' });
 onSave(() => { os.backup(save); os.achieve(earned(save)); }); os.achieve(earned(save));
 
 // Gancho de testes (npm run dev): não existe na versão publicada

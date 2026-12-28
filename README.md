@@ -65,6 +65,15 @@ npm run build
 - `src/main.js`: telas, HUD e entrada
 - `src/platform.js`: diferenças entre navegador, Android, iPhone e Steam
 
+## Instalar pelo navegador (PWA)
+
+O site é um aplicativo instalável e abre sem internet depois da primeira visita. No Android e no computador aparece **Instalar jogo** na abertura e em Opções; no iPhone o mesmo botão mostra o passo a passo (Compartilhar > Adicionar à Tela de Início).
+
+- `src/sw.js`: guarda o jogo no aparelho. O `npm run build` preenche a lista de arquivos e grava `dist/sw.js`
+- `src/pwa.js`: convite, atualização e botão voltar. Versão nova entra sozinha na tela de abertura, nunca no meio de uma partida
+- Só funciona na versão compilada: teste com `npm run build && npm run preview`
+- `node scripts/icones.cjs --web` refaz os ícones; `public/telas/` são as imagens do convite de instalação
+
 ## Aplicativos, nuvem e cobrança
 
 - [Android, iPhone e Steam](docs/lojas.md)
