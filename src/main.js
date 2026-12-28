@@ -143,14 +143,12 @@ function tools() {
 }
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
-function banner(text, c) { const s = document.createElement('span'); s.textContent = text; if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1500); }
+function banner(text, c, mini) { const s = document.createElement('span'); s.textContent = text; if (mini) { s.className = 'mini'; s.style.top = Math.max(4, view.py(0) - view.cs * 0.5 - 46) + 'px'; } if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1500); }
 
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
 const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria do Ar!'];
-const PRAISE = { 2: 'Boa!', 3: 'Incrível!', 4: 'Elemental!', 6: 'Lendário!' };
 view.onBlast = (ev) => {
-  if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0'); else if (a === PRISM) banner(FURY[b], PCOL[b]); else banner(FUSION[[a, b].sort().join('')], PCOL[a]); }
-  else if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[ev.popups[0]?.el ?? 4]);
+  if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
 };
 view.onBanner = (t) => banner(t);
 view.onGoal = hud;

@@ -239,7 +239,7 @@ export class Renderer {
     batch(this.partA, this.partTex, 'flat');
     if (this.fx.length) {
       gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE);
-      const under = (f) => f.kind === 'burst' && f.el > 4; // círculos e raios ficam por baixo das explosões
+      const under = (f) => f.kind === 'burst' && f.el === 6; // raios de luz ficam por baixo das explosões
       for (const f of this.fx) if (under(f)) this.drawFx(f);
       for (const f of this.fx) if (!under(f)) this.drawFx(f);
     }

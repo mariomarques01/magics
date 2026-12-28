@@ -119,7 +119,7 @@ export class BoardView {
     for (const f of ev.fx) this.at(f.t, () => {
       const x = this.px(f.x), y = this.py(f.y);
       if (f.kind === 'line') { const n = f.dir === 'h' ? this.board.w : this.board.h, o = f.dir === 'h' ? f.x : f.y; fx.beam(Math.min(f.el, 3), x, y, cs, f.dir, o, n - 1 - o); play('beam' + Math.min(f.el, 3)); }
-      else if (f.kind === 'bomb') { fx.bomb(f.el, x, y, cs, f.r); if (f.el2 !== undefined && f.el2 !== f.el) fx.bomb(f.el2, x, y, cs * 0.8, f.r); play('boom', f.el); }
+      else if (f.kind === 'bomb') { fx.bomb(f.el, x, y, cs, f.r); if (f.el2 !== undefined && f.el2 !== f.el) fx.pop(f.el2, x, y, cs, 3); play('boom', f.el); }
       else if (f.kind === 'charge') { fx.bomb(f.el, x, y, cs, 1); play('boom', f.el); }
       else if (f.kind === 'nova') { fx.nova(x, y, cs, Math.max(this.board.w, this.board.h)); play('prism'); play('boom', 0); }
       else if (f.kind === 'prism') {
@@ -129,7 +129,7 @@ export class BoardView {
     });
     for (const f of ev.fx) until(f.t + (f.kind === 'nova' ? 1.1 : f.kind === 'prism' ? 0.35 : 0.42));
 
-    for (const c of ev.converts) { until(c.t + 0.2); this.at(c.t, () => { const s = this.sprites.get(c.id); if (!s) return; s.special = c.special; fx.ring(X(c.i), Y(c.i), COLORS[Math.min(s.type, 3)], cs * 0.4, cs * 1.9, 0.4); this.tween(0.3, (k) => { s.scale = 0.6 + 0.4 * ease.back(k); }); }); }
+    for (const c of ev.converts) { until(c.t + 0.2); this.at(c.t, () => { const s = this.sprites.get(c.id); if (!s) return; s.special = c.special; fx.pop(Math.min(s.type, 3), X(c.i), Y(c.i), cs, 0.4); this.tween(0.3, (k) => { s.scale = 0.6 + 0.4 * ease.back(k); }); }); }
 
     ev.clears.forEach(({ i, piece, t, el }) => {
       const s = this.sprites.get(piece.id); if (!s) return;

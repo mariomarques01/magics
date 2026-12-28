@@ -27,7 +27,8 @@ export class Effects {
   glow(x, y, c, s, life = 0.35, a = 0.9) { this.emit({ x, y, c, s0: s, s1: s * 1.3, life, a, glow: true, drag: 0 }); }
 
   crowded() { return this.r.fx.length > 12; } // muitas explosões juntas: poupa os adornos
-  sigil(x, y, c, size, dur = 0.9) { if (this.crowded()) return; this.r.addFx({ kind: 'burst', el: 5, x, y, w: size, h: size, dur, e0: 0, color: c }); }
+  // animação própria da forma atual do elemento (nunca se repete entre formas)
+  signature(el, x, y, size, dur = 1) { if (el < 4 && !this.crowded()) this.r.addFx({ kind: 'burst', el: 10 + el * 3 + this.forms[el], x, y, w: size, h: size, dur, e0: 0, color: COLORS[el] }); }
   rays(x, y, c, size, dur = 0.7) { if (this.crowded()) return; this.r.addFx({ kind: 'burst', el: 6, x, y, w: size, h: size, dur, e0: 0, color: c }); }
   punch(z) { if (!this.calm) this.r.zoom = Math.max(this.r.zoom, z); }
   aura(c, a) { if (a > this.r.edge[3]) this.r.edge = [...c, a]; }
@@ -88,8 +89,9 @@ export class Effects {
   }
 
   created(el, x, y, s) {
-    const c = COLORS[el]; this.sigil(x, y, c, 3.4 * s, 0.85); this.rays(x, y, c, 4.4 * s, 0.6); this.ring(x, y, c, 2.6 * s, 0.5 * s, 0.3); this.ring(x, y, c, 0.5 * s, 2.4 * s, 0.5, 0.8); this.glow(x, y, c, 2.2 * s, 0.4, 0.5);
-    this.many(10, (i, n) => { const a = (i / n) * 6.28; return { x, y, vx: Math.cos(a) * 4.5 * s, vy: Math.sin(a) * 4.5 * s, drag: 4, k: PT.star, c, s0: 0.45 * s, life: 0.55, glow: true }; });
+    if (el > 3) this.r.addFx({ kind: 'burst', el: 4, x, y, w: 4 * s, h: 4 * s, dur: 0.9, e0: 0 }); // prisma: os quatro juntos
+    else { this.signature(el, x, y, 4.4 * s, 1.05); this.pop(el, x, y, s, 0.8); }
+    this.glow(x, y, COLORS[el], 2.2 * s, 0.35, 0.4);
   }
 
   // varredura de linha/coluna
@@ -116,9 +118,9 @@ export class Effects {
 
   bomb(el, x, y, s, r) {
     this.r.addFx({ kind: 'burst', el, x, y, w: (r * 2 + 2.4) * s, h: (r * 2 + 2.4) * s, dur: el === 2 ? 0.95 : 0.8, rot: 0, e0: 0 });
-    const bc = COLORS[Math.min(el, 5)]; this.sigil(x, y, bc, (r * 2 + 3) * s, 0.8); this.rays(x, y, bc, (r * 2 + 5) * s, 0.7); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
+    const bc = COLORS[Math.min(el, 5)]; this.signature(el, x, y, (r * 2 + 3.4) * s, 1.05); this.punch(0.02 + r * 0.012); this.aura(bc, 0.45 + r * 0.12);
     if (el === 3 && this.forms[3] === 1) for (let i = 0; i < 5; i++) { const a = R(0, 6.28); this.bolt(x, y, x + Math.cos(a) * (r + 1) * s, y + Math.sin(a) * (r + 1) * s, s, [0.8, 0.7, 1]); }
-    this.r.wave(x, y, 9 + r * 4, 520 + r * 120, 0.6 + r * 0.12); this.shake(7 + r * 4); this.glow(x, y, COLORS[Math.min(el, 5)], (r * 2 + 2) * s, 0.3, 0.45); this.ring(x, y, COLORS[Math.min(el, 5)], s, (r * 2 + 3.5) * s, 0.5);
+    this.r.wave(x, y, 9 + r * 4, 520 + r * 120, 0.6 + r * 0.12); this.shake(7 + r * 4); this.glow(x, y, COLORS[Math.min(el, 5)], (r * 2 + 2) * s, 0.3, 0.45);
     for (let i = 0; i < 2 + r; i++) this.pop(el, x + R(-r, r) * 0.6 * s, y + R(-r, r) * 0.6 * s, s, 1.2);
     this.r.chroma = Math.max(this.r.chroma, 1 + r);
   }
@@ -130,7 +132,7 @@ export class Effects {
   }
 
   nova(x, y, s, span) {
-    this.sigil(x, y, [1, 0.9, 0.6], span * s * 1.5, 1.7); this.rays(x, y, [1, 0.92, 0.7], span * s * 3, 1.6); this.punch(0.07); this.aura([1, 0.85, 0.5], 1);
+    this.rays(x, y, [1, 0.92, 0.7], span * s * 3, 1.6); this.punch(0.07); this.aura([1, 0.85, 0.5], 1);
     this.r.addFx({ kind: 'burst', el: 4, x, y, w: span * s * 2.4, h: span * s * 2.4, dur: 1.5, rot: 0, e0: 0 }); this.flash([1, 1, 1], 0.6); this.shake(18); this.r.chroma = 5;
     [0, 0.15, 0.3].forEach((d) => setTimeout(() => this.r.wave(x, y, 24, 620, 1.1), d * 1000));
     this.many(110, (i) => { const a = R(0, 6.28), v = R(4, 17) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 1.7, k: i % 2 ? PT.spark : PT.star, align: true, c: PAL[4][i % 4], s0: R(0.4, 1) * s, life: R(0.8, 1.6), glow: true, swirl: 2.5, delay: R(0, 0.3) }; });
@@ -138,9 +140,15 @@ export class Effects {
 
   // assinatura extra das fusões entre dois elementos
   fusion(a, b, x, y, s) {
-    const key = [a, b].sort().join(''), sp = 3.2 * s; this.sigil(x, y, COLORS[a], 6 * s, 1.1); this.rays(x, y, COLORS[b], 8 * s, 0.9); this.punch(0.035);
+    const key = [a, b].sort().join(''), sp = 3.2 * s; 
+    // as animações dos dois elementos lado a lado; iguais: uma só, enorme
+    if (a === b) this.signature(a, x, y, 8.5 * s, 1.3); else { this.signature(a, x - 1.3 * s, y, 5.6 * s, 1.25); this.signature(b, x + 1.3 * s, y, 5.6 * s, 1.25); } this.punch(0.035);
     const cloud = (c, n, k = PT.smoke, o = {}) => this.many(n, () => { const an = R(0, 6.28), v = R(1, 6) * s; return { x: x + R(-0.5, 0.5) * s, y: y + R(-0.5, 0.5) * s, vx: Math.cos(an) * v, vy: Math.sin(an) * v - s, drag: 1.6, k, c, s0: 0.8 * s, s1: 2.6 * s, life: R(0.8, 1.5), a: 0.4, vr: R(-1.5, 1.5), rot: R(0, 6), ...o }; });
-    if (key === '01') cloud([0.94, 0.97, 1], 40); // vapor
+    if (key === '00') this.many(70, (i) => { const an = i * 2.4; return { x: x + Math.cos(an) * R(0, 3) * s, y: y + 3 * s, vx: R(-1, 1) * s, vy: R(-14, -5) * s, drag: 1.2, k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.1, 0], s0: R(0.5, 1.1) * s, life: R(0.6, 1.2), glow: true, a: 0.5, delay: R(0, 0.4) }; }); // inferno
+    else if (key === '11') this.many(80, () => ({ x: x - 5 * s, y: y + R(-3, 3) * s, vx: R(8, 17) * s, vy: R(-4, 1) * s, g: 5 * s, drag: 0.5, k: pick([PT.drop, PT.bubble]), align: true, c: pick(PAL[1]), s0: R(0.15, 0.5) * s, life: R(0.7, 1.2), delay: R(0, 0.35) })); // tsunami
+    else if (key === '22') this.many(60, () => ({ x: x + R(-4, 4) * s, y: y + R(1, 3) * s, vx: R(-2, 2) * s, vy: R(-13, -4) * s, g: 21 * s, k: pick([PT.shard, PT.shard2, PT.smoke]), c: pick(PAL[2]), s0: R(0.2, 0.65) * s, life: R(0.8, 1.3), rot: R(0, 6), vr: R(-10, 10), delay: R(0, 0.35) })); // terremoto
+    else if (key === '33') this.many(80, (i) => { const an = i * 0.5, d = 1 + i * 0.04; return { x: x + Math.cos(an) * d * s, y: y + Math.sin(an) * d * s, vx: -Math.sin(an) * 9 * s, vy: Math.cos(an) * 9 * s, drag: 0.4, swirl: 5, k: pick([PT.wisp, PT.feather, PT.spark]), align: true, c: pick(PAL[3]), s0: R(0.3, 0.8) * s, life: R(0.7, 1.2), glow: true, a: 0.5 }; }); // furacão
+    else if (key === '01') cloud([0.94, 0.97, 1], 26); // vapor
     else if (key === '02') { cloud([0.2, 0.1, 0.1], 12); this.many(40, () => ({ x, y, vx: R(-7, 7) * s, vy: R(-13, -3) * s, g: 19 * s, drag: 0.3, k: PT.shard, c: [1, 0.6, 0.1], c1: [0.5, 0.05, 0], s0: R(0.2, 0.5) * s, s1: 0.1 * s, life: R(0.7, 1.2), glow: true, vr: 8 })); } // magma
     else if (key === '03') this.many(70, (i) => { const an = i * 0.4; return { x: x + Math.cos(an) * i * 0.03 * s, y: y + Math.sin(an) * i * 0.03 * s, vx: Math.cos(an) * 6 * s, vy: Math.sin(an) * 6 * s, drag: 1, k: PT.flame, c: [1, 0.7, 0.2], c1: [1, 0.1, 0], s0: R(0.5, 1.1) * s, life: R(0.6, 1.1), glow: true, a: 0.5, swirl: 7, delay: i * 0.004 }; }); // tornado de fogo
     else if (key === '12') this.many(60, () => ({ x: x + R(-1, 1) * sp, y: y + R(-1, 1) * sp, vx: R(-2, 2) * s, vy: R(-5, -1) * s, g: 3 * s, k: PT.leaf, c: pick([[0.4, 0.9, 0.2], [0.75, 1, 0.35], [1, 0.6, 0.8]]), s0: 0.05 * s, s1: R(0.3, 0.55) * s, life: R(0.8, 1.6), rot: R(0, 6), vr: R(-5, 5), swirl: R(-3, 3), delay: R(0, 0.2) })); // selva

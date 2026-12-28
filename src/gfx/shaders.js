@@ -1,6 +1,8 @@
 // Toda a arte do jogo é procedural: estes shaders desenham peças, obstáculos,
 // cenários e efeitos. Não há nenhuma imagem no projeto.
 
+import { SIGNATURES } from './signatures.js';
+
 const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
@@ -386,12 +388,8 @@ export const BURST_FS = {
     float f=fbm(vec2(a*3.,r*6.-T*6.)); float m=smoothstep(R,R*.7,r+(f-.5)*.3)*fade; c=mix(c,vec3(1.,.97,.85),smoothstep(.5,.0,r/max(R,.01))+.35*step(.7,f)); o=vec4(c*m*1.1,m*.9); o+=vec4(1.,.95,.8,.8)*smoothstep(.05,.0,abs(r-R*1.02))*fade;`),
 };
 
-// brilho extra: 5 círculo mágico, 6 raios de luz, 7 nevasca de cristal
-Object.assign(BURST_FS, {
-  5: BURST(`float in1=smoothstep(0.,.18,t),q=1.-smoothstep(.55,1.,t); float s=mix(.55,.92,1.-pow(1.-min(t*2.,1.),3.)); vec2 v=p/s; r=length(v); a=atan(v.y,v.x); float g=0.;
-    g+=smoothstep(.022,.0,abs(r-.94))+smoothstep(.012,.0,abs(r-.86))+smoothstep(.016,.0,abs(r-.5)); float a1=a+T*1.3; g+=smoothstep(.03,.0,abs(r-.9))*step(.5,fract(a1/6.2832*36.));
-    vec2 h=rot(T*.9)*v; for(int i=0;i<2;i++){ vec2 k=i==0?h:-h; float tr=max(abs(k.x)*.866-k.y*.5,k.y)-.43; g+=smoothstep(.018,.0,abs(tr))*step(r,.87); }
-    float a2=a-T*.7; vec2 m=vec2(fract(a2/6.2832*6.)-.5,r-.68); g+=smoothstep(.02,.0,abs(length(m*vec2(4.2,1.))-.09)); float sweep=pow(fract((a+T*4.)/6.2832),5.)*smoothstep(.94,.9,r)*.45; g=(g+sweep+exp(-abs(r-.9)*14.)*.35)*in1*q; vec3 c=mix(C,vec3(1),clamp(g*.45-.1,0.,.8)); o=vec4(c*g,clamp(g,0.,1.)*.5);`),
+// 6: raios de luz; 10 a 21: animação de cada forma
+Object.assign(BURST_FS, Object.fromEntries(Object.entries(SIGNATURES).map(([k, b]) => [k, BURST(b)])), {
   6: BURST(`float n=noise(vec2(a*4.+seed+T*.4,seed))*.6+noise(vec2(a*11.-T*.6,seed+5.))*.5; float k=pow(clamp(n,0.,1.),2.2)*smoothstep(1.,.1,r/max(R*1.15,.01))*fade; vec3 c=mix(C,vec3(1),k*.7); float co=exp(-r*8.)*fade*.3; o=vec4(c*(k*1.1+co),k*.35+co*.2);`),
 });
 
