@@ -6,7 +6,7 @@ import './style.css';
 import { Renderer } from './gfx/renderer.js';
 import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
-import { Board, ELEMENTS, PRISM } from './core/board.js';
+import { Board, CHARGE, ELEMENTS, PRISM } from './core/board.js';
 import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterEnd } from './core/levels.js';
 import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
 import { toCode, fromCode } from './core/merge.js';
@@ -32,7 +32,7 @@ r.quality = Math.min(1, Math.max(0.5, Math.min(save.quality + 0.09, navigator.de
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
-for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember', seal: 'seal1', springP: 'spring_plant', springW: 'spring_puddle', springE: 'spring_ember' })) icons[k] = r.icon(t);
+for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', spirit: '3s', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember', seal: 'seal1', springP: 'spring_plant', springW: 'spring_puddle', springE: 'spring_ember' })) icons[k] = r.icon(t);
 Object.assign(icons, { burn: r.icon('plant', '0_0'), shock: r.icon('puddle', '3_0'), steam: r.icon('ember', '1_0') });
 // ícones das três formas de cada elemento
 const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
@@ -90,7 +90,7 @@ const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
 ];
-const HELP_LIVE = [...HELP.slice(0, 3), [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], [['burn', 'steam'], 'Duas reações na mesma jogada: +1 jogada. Três ou mais: +2.']];
+const HELP_LIVE = [...HELP.slice(0, 3), [['spirit'], 'Junte um quadrado de 4: nasce um espírito, que voa até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.'], [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], [['burn', 'steam'], 'Duas reações na mesma jogada: +1 jogada. Três ou mais: +2.']];
 const HELP_FOES = [...HELP.slice(3), [['ice', 'puddle'], 'Gelo quebrado vira poça.'], [['lava', 'ember'], 'Lava apagada vira brasa.']];
 const HELP_NEW = [[['springP', 'plant'], 'A nascente nunca seca: espalha o chão dela em volta.'], [['burn', 'seal'], 'O selo só quebra com incêndio, descarga ou vapor.']];
 function helpDialog(back) {
@@ -235,12 +235,13 @@ function intro(n) {
 }
 const stat = () => (save.stats[level] ??= [0, 0, 0]);
 function start(n, b, date = null) {
-  day = date; lv = day ? dailyOf(day).lv : LEVELS[n]; moveLog = []; if (!day) b.gift(perks()); level = n; board = b; b.total = b.moves; if (!day) { stat()[0]++; persistLocal(); }
+  day = date; tip = null; full = 0; lv = day ? dailyOf(day).lv : LEVELS[n]; moveLog = []; if (!day) b.gift(perks()); level = n; board = b; b.total = b.moves; if (!day) { stat()[0]++; persistLocal(); }
   const chapter = day ? dailyOf(day).chapter : chapterOf(n); $('#tools').classList.toggle('only', !!day);
   busy = true; finishing = false; fast = false; tool = null; idle = 0; seen = new Set();
   setForms(formsOf(day ? dailyOf(day).index : n)); fx.warm(); show('game'); setWorld(chapter);
   $('#lvl').textContent = day ? 'Desafio do dia' : 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
+  $('#powers').hidden = !board.power; document.querySelectorAll('.power').forEach((b, e) => { b.firstElementChild.src = formIcons[forms[e]][e]; b.style.setProperty('--c', PCOL[e]); });
   document.querySelectorAll('.score em').forEach((e, i) => { e.style.left = STAR_AT[i] + '%'; e.className = ''; });
   shown = { score: 0, goals: board.goals.map((g) => g.n), moves: board.moves }; $('#score').textContent = 0; $('#bar').style.width = 0;
   view.attach(board, TINT[WORLDS[chapter].w]); refit(); hud(); tools();
@@ -262,10 +263,34 @@ function hud() {
     shown.goals[i] = left;
     el.lastElementChild.textContent = left || '✓'; el.classList.toggle('ok', !left);
   });
+  charge();
   const s = lv.stars; $('#bar').style.width = barAt(board.score, s) + '%';
   document.querySelectorAll('.score em').forEach((e, i) => { if (board.score >= s[i] && !e.className) { e.className = 'on'; play('star', i); } });
 }
+// medalhões dos poderes: enchem com as peças destruídas e pulsam quando prontos
+let full = 0;
+const POWER = ['Poder do Fogo', 'Poder da Água', 'Poder da Terra', 'Poder do Ar'];
+function charge() {
+  if (!board.power) { document.querySelectorAll('.power').forEach((b) => { b.disabled = true; b.classList.remove('full', 'on'); }); return; }
+  document.querySelectorAll('.power').forEach((b, e) => {
+    const v = board.power[e], ok = v >= CHARGE; b.style.setProperty('--p', v / CHARGE); b.disabled = !ok; b.classList.toggle('full', ok); b.setAttribute('aria-label', `${POWER[e]}: ${ok ? 'pronto' : `${Math.floor((v / CHARGE) * 100)}%`}`);
+    if (ok && !(full & (1 << e))) { play('ready', e); teach('power', e); } full = ok ? full | (1 << e) : full & ~(1 << e);
+  });
+}
+function aim(e) { // escolhe (ou larga) o poder do elemento
+  if (busy || !board?.power || board.power[e] < CHARGE) return; view.selected = -1; tool = tool === 'p' + e ? null : 'p' + e; tools();
+  if (tool) toast(`${POWER[e]}: escolha uma casa.`); else $('#toast').classList.remove('on');
+}
+// cada mecânica é explicada uma única vez, quando aparece pela primeira vez
+let tip = null;
+const teach = (k, e) => { if (!save.tips[k] && !tip) tip = [k, e]; };
+function showTip() {
+  if (!tip) return; const [k, e = 0] = tip; tip = null; if (save.tips[k]) return; save.tips[k] = 1; persistLocal();
+  const T = { spirit: ['Um espírito!', icons.spirit, 'Um quadrado de 4 peças iguais cria um espírito. Combine-o e ele voa sozinho até o que falta para vencer. Troque-o com outra peça especial e ele a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada, acerta fraquezas e acende reações.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
+  dialog(`<h2>${T[0]}</h2><img class="lesson" src="${T[1]}" alt=""><p>${T[2]}</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: close });
+}
 function tools() {
+  document.querySelectorAll('.power').forEach((b, e) => b.classList.toggle('on', tool === 'p' + e)); stage.classList.toggle('aim', !!tool);
   document.querySelectorAll('.boost').forEach((b) => { const n = save.boosters[b.dataset.boost]; b.lastElementChild.textContent = n; b.classList.toggle('empty', !n); b.classList.toggle('on', tool === b.dataset.boost); });
 }
 let toastT;
@@ -276,7 +301,16 @@ function banner(text, c, mini) { const s = document.createElement('span'); s.tex
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
 const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria do Ar!'];
 view.onBlast = (ev) => {
+  if (ev.created.some((c) => c.piece.special === 's')) teach('spirit');
+  if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[5], true);
   if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
+};
+// cascatas longas merecem aplauso
+const PRAISE = { 3: 'Incrível!', 5: 'Espetacular!', 7: 'Lendário!' };
+view.onStar = (what, el, x, y) => {
+  if (what === 'new') return teach('star'); if (!board?.power) return;
+  const b = document.querySelectorAll('.power')[el], q = b.getBoundingClientRect(); banner('Radiante!', PCOL[5], true);
+  for (let i = 0; i < 6; i++) fx.comet(x, y, q.left + q.width / 2, q.top + q.height / 2, i % 2 ? [1, 0.85, 0.45] : COLORS[el], i ? null : () => { play('collect'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 320); }, i * 0.05);
 };
 view.onImpact = (t) => { slow = Math.max(slow, t); if (save.buzz) os.buzz(true); }; // o golpe pesa por um instante
 view.onBonus = (n) => { shown.moves = board.moves; const b = $('#orb').getBoundingClientRect(); for (let i = 0; i < n * 3; i++) fx.comet(r.W / 2, view.py(board.h / 2), b.left + b.width / 2, b.top + b.height / 2, COLORS[i % 4], i ? null : () => { hud(); play('relic'); }, i * 0.05); banner(`Reação em cadeia: +${n}`, PCOL[5], true); };
@@ -314,7 +348,7 @@ async function turn(it) {
   if (board !== me) return false;
   if (board.won()) await win();
   else if (board.moves <= 0) { play('lose'); await view.wait(0.5); if (board === me) lose(); }
-  else busy = false;
+  else { busy = false; showTip(); }
   return ok;
 }
 async function win() {
@@ -373,6 +407,7 @@ async function trySwap(a, b) {
 function spend(k) { save.boosters[k]--; persist(); document.querySelectorAll('.boost').forEach((b) => b.classList.remove('on')); $('#toast').classList.remove('on'); }
 // casa tocada: usa o martelo ou recusa o que não se move; true = nada mais a fazer
 function press(i) {
+  if (tool?.[0] === 'p') { const el = +tool[1]; tool = null; tools(); $('#toast').classList.remove('on'); if (!board.canCast(i, el)) return true; if (day) moveLog.push([i, -1 - el]); banner(FURY[el], PCOL[el], true); turn(board.cast(i, el)); return true; }
   if (tool === 'hammer') { if (board.cells[i].piece?.type === 5 || board.cells[i].source) { toast(board.cells[i].source ? 'A nascente não pode ser quebrada.' : 'A relíquia não pode ser quebrada.'); return true; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return true; }
   if (!board.movable(i)) { if (board.cells[i].fog || board.cells[i].blocker) { view.cells[i].hit = 0.7; play('bad'); } return true; }
   return false;
@@ -404,6 +439,7 @@ ui.addEventListener('click', (e) => {
   else if (b.id === 'btn-daily') dailyDialog(); else if (b.id === 'btn-event') eventDialog();
   else if (b.dataset.act === 'title') { show('title'); }
   else if (b.dataset.act === 'settings' || b.dataset.act === 'pause') settings();
+  else if (b.dataset.power) aim(+b.dataset.power);
   else if (b.dataset.boost) {
     const k = b.dataset.boost; if (busy) return; view.selected = -1;
     if (tool === k) { tool = null; $('#toast').classList.remove('on'); tools(); return; }
@@ -422,6 +458,8 @@ function command(k, repeat) {
     if (screen === 'game') { if (tool || view.selected >= 0) { tool = null; view.selected = -1; $('#toast').classList.remove('on'); tools(); } else settings(); return true; }
     if (screen === 'map') { show('title'); return true; } return false;
   }
+  if (k[0] === 'p' && k.length === 2) { if (screen === 'game' && !modal && !repeat) aim(+k[1]); return; }
+  if (k === 'power') { if (screen === 'game' && !modal && !repeat && board?.power) { const at = tool?.[0] === 'p' ? +tool[1] : -1, e = [1, 2, 3, 4].map((n) => (at + n) % 4).find((n) => board.power[n] >= CHARGE); if (e >= 0) aim(e); } return; }
   if (screen === 'game' && !modal) {
     if (busy) return; idle = 0; view.hint = null;
     if (!(view.cursor >= 0)) { view.cursor = board.idx(board.w >> 1, board.h >> 1); if (k !== 'ok') return; }
@@ -436,14 +474,14 @@ function command(k, repeat) {
   for (const b of list) { if (b === at) continue; const [bx, by] = c(b), f = (bx - ax) * d[0] + (by - ay) * d[1], s = Math.abs((bx - ax) * d[1]) + Math.abs((by - ay) * d[0]); if (f > 4 && f + s * 2 < cost) { cost = f + s * 2; best = b; } }
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }
-const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'back', Enter: 'ok', ' ': 'ok' };
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'back', Enter: 'ok', ' ': 'ok', 1: 'p0', 2: 'p1', 3: 'p2', 4: 'p3' };
 addEventListener('keydown', (e) => {
   if (e.key === 'F11') { e.preventDefault(); os.fullscreen(); return; }
-  const k = KEYS[e.key]; if (!k || (/INPUT|TEXTAREA/.test(e.target.tagName) && k !== 'back')) return; unlockAudio();
+  const k = KEYS[e.key]; if (!k || (/INPUT|TEXTAREA/.test(e.target.tagName) && k !== 'back')) return; if (k[0] === 'p' && screen !== 'game') return; unlockAudio();
   if (k === 'ok' && !(screen === 'game' && $('#veil').hidden)) return; // nos menus o navegador já aciona o botão em foco
   e.preventDefault(); command(k, e.repeat);
 });
-const PAD = [[0, 'ok'], [1, 'back'], [9, 'pause'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']], held = {};
+const PAD = [[0, 'ok'], [1, 'back'], [9, 'pause'], [5, 'power'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']], held = {};
 function gamepads(now) {
   if (!navigator.getGamepads) return; const p = [...navigator.getGamepads()].find((g) => g?.connected); if (!p) return;
   const on = new Set(PAD.filter(([b]) => p.buttons[b]?.pressed).map((b) => b[1])), [x, y] = p.axes; if (Math.max(Math.abs(x), Math.abs(y)) > 0.6) on.add(Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down');
@@ -498,6 +536,8 @@ function frame(now) {
   if (board) { const s = $('#score'), v = shown.score + Math.ceil((board.score - shown.score) * 0.18); if (v !== shown.score) { shown.score = v; s.textContent = v.toLocaleString('pt-BR'); } }
   const cur = $('#cursor'), on = board && view.cursor >= 0 && $('#veil').hidden; if (cur.hidden === !!on) cur.hidden = !on;
   if (on) { const [x, y] = board.xy(view.cursor), z = view.cs * (view.selected === view.cursor ? 0.92 : 1.04); cur.style.cssText = `width:${z}px;height:${z}px;transform:translate(${view.px(x) - z / 2}px,${view.py(y) - z / 2}px)`; cur.classList.toggle('held', view.selected === view.cursor); }
+  const gl = $('#glint'), lit = board && view.star && $('#veil').hidden ? view.sprites.get(view.star.id) : null; if (gl.hidden === !!lit) gl.hidden = !lit;
+  if (lit) { gl.textContent = view.star.left; gl.classList.toggle('last', view.star.left < 2); gl.style.transform = `translate(${view.px(lit.x) + view.cs * 0.42 - 14}px,${view.py(lit.y) - view.cs * 0.42 - 10}px)`; }
   r.showBig = screen === 'title';
   r.render(dt, (S, A, G, flush) => { if (r.showBig) { drawTitle(S, r.time); flush('big'); } view.draw(S); fx.draw(A, G); });
 }

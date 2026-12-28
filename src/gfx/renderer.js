@@ -13,6 +13,7 @@ export const TILES = {};
     TILES[`${t}h`] = [e, 1, 0.2, true];
     TILES[`${t}v`] = [e, 2, 0.5, true];
     TILES[`${t}b`] = [e, 3, 0.7, true];
+    TILES[`${t}s`] = [e, 4, 0.3, true];
   });
   Object.assign(TILES, {
     prism: ['prism', 0, 0, true], relic: ['relic', 0, 0, true], fog: ['fog', 0, 0, true],

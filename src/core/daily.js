@@ -1,6 +1,6 @@
 // Desafio do dia e evento da semana. Tudo sai da data: não depende de servidor,
 // e a mesma data dá o mesmo tabuleiro a todos.
-import { Board, mulberry } from './board.js';
+import { AIR, Board, mulberry } from './board.js';
 import { DAILY } from './dailies.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -22,12 +22,16 @@ export function dailyOf(key) {
 }
 export const dailyBoard = (key) => { const { lv, seed } = dailyOf(key); return new Board(lv, mulberry(seed)); };
 
-// Refaz a partida a partir das trocas: é assim que o servidor confere um resultado.
+// Refaz a partida a partir das ações, trocas [a, b] e poderes [casa, -1 - elemento]: é assim que o servidor confere um resultado.
 export function replay(key, log) {
   const b = dailyBoard(key);
-  if (!Array.isArray(log) || log.length > 120) return null;
+  if (!Array.isArray(log) || log.length > 160) return null;
   for (const m of log) {
-    if (!Array.isArray(m) || m.length !== 2 || !m.every((i) => Number.isInteger(i) && i >= 0 && i < b.cells.length)) return null;
+    if (!Array.isArray(m) || m.length !== 2 || !m.every((i) => Number.isInteger(i) && i < b.cells.length) || m[0] < 0) return null;
+    if (m[1] < 0) {
+      const el = -1 - m[1]; if (el > AIR || b.moves <= 0 || b.won() || !b.canCast(m[0], el)) return null;
+      for (const _ of b.cast(m[0], el)) { /* consome as fases */ } continue;
+    }
     if (b.moves <= 0 || b.won() || !b.movable(m[0]) || !b.movable(m[1]) || !b.validSwap(m[0], m[1])) return null;
     for (const _ of b.play(m[0], m[1])) { /* consome as fases */ }
   }

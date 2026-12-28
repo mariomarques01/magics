@@ -43,6 +43,12 @@
         <div class="score"><i id="bar"></i><em></em><em></em><em></em></div></div>
     </div>
     <div id="stage"></div>
+    <div id="powers">
+      <button class="power" data-power="0" disabled><img alt=""></button>
+      <button class="power" data-power="1" disabled><img alt=""></button>
+      <button class="power" data-power="2" disabled><img alt=""></button>
+      <button class="power" data-power="3" disabled><img alt=""></button>
+    </div>
     <div id="tools">
       <button class="round" data-act="pause" aria-label="Pausa e opções"><svg><use href="#i-gear"/></svg></button>
       <button class="boost" data-boost="hammer" aria-label="Martelo de Pedra: quebra uma casa"><img alt=""><i></i></button>
@@ -51,6 +57,7 @@
     </div>
     <div id="toast" role="status"></div>
   </section>
+  <div id="glint" aria-hidden="true" hidden></div>
   <div id="cursor" aria-hidden="true" hidden></div>
   <div id="pops" aria-hidden="true"></div>
   <div id="banner" aria-hidden="true"></div>

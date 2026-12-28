@@ -22,7 +22,7 @@ export class BoardView {
   constructor(r, fx) { this.r = r; this.fx = fx; this.tasks = []; this.sprites = new Map(); this.cells = []; this.board = null; this.clock = 0; this.pop = 1; }
 
   attach(board, tint) {
-    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.clock = 0;
+    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.clock = 0; this.star = null; this.flights = 0;
     this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, source: c.source, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
@@ -127,6 +127,8 @@ export class BoardView {
   async do_blast(ev) {
     const cs = this.cs, fx = this.fx, X = (i) => this.px(this.board.xy(i)[0]), Y = (i) => this.py(this.board.xy(i)[1]);
     let end = 0; const until = (t) => { end = Math.max(end, t); };
+    if (ev.cast) { fx.strike(ev.cast.el, X(ev.cast.i), Y(ev.cast.i), cs, 0.3); play('power', ev.cast.el); this.at(0.3, () => this.onImpact?.(0.14)); }
+    if (ev.star) this.at(ev.star.t + 0.05, () => { const { i, el } = ev.star; this.star = null; fx.created(el, X(i), Y(i), cs * 0.9); fx.rays(X(i), Y(i), [1, 0.85, 0.5], 6 * cs, 0.9); this.onStar?.('got', el, X(i), Y(i)); });
     this.onBlast?.(ev);
     if (ev.combo) {
       const [p, q] = ev.combo, f = ev.fx[0];
@@ -138,7 +140,8 @@ export class BoardView {
 
     for (const f of ev.fx) this.at(f.t, () => {
       const x = this.px(f.x), y = this.py(f.y);
-      if (f.kind === 'line') { const n = f.dir === 'h' ? this.board.w : this.board.h, o = f.dir === 'h' ? f.x : f.y; fx.beam(Math.min(f.el, 3), x, y, cs, f.dir, o, n - 1 - o); this.push(f.x, f.y, 5, 2.6, f.dir); play('beam' + Math.min(f.el, 3)); }
+      if (f.kind === 'spirit') this.fly(f);
+      else if (f.kind === 'line') { const n = f.dir === 'h' ? this.board.w : this.board.h, o = f.dir === 'h' ? f.x : f.y; fx.beam(Math.min(f.el, 3), x, y, cs, f.dir, o, n - 1 - o); this.push(f.x, f.y, 5, 2.6, f.dir); play('beam' + Math.min(f.el, 3)); }
       else if (f.kind === 'bomb') { fx.bomb(f.el, x, y, cs, f.r); this.push(f.x, f.y, 9 + f.r * 2, f.r + 3.2); this.onImpact?.(0.1); if (f.el2 !== undefined && f.el2 !== f.el) fx.pop(f.el2, x, y, cs, 3); play('boom', f.el); }
       else if (f.kind === 'charge') { fx.bomb(f.el, x, y, cs, 1); this.push(f.x, f.y, 12, 5); play('boom', f.el); }
       else if (f.kind === 'nova') { fx.nova(x, y, cs, Math.max(this.board.w, this.board.h)); this.push(f.x, f.y, 14, 12); play('prism'); play('boom', 0); }
@@ -147,7 +150,7 @@ export class BoardView {
         f.targets.forEach((j, k) => this.at(0.05 + k * f.step, () => { fx.bolt(x, y, X(j), Y(j), cs, COLORS[f.el]); play('zap', k); const c = this.board.cells[j]; const s = c.piece && this.sprites.get(c.piece.id); if (s) s.flash = 0.5; }));
       }
     });
-    for (const f of ev.fx) until(f.t + (f.kind === 'nova' ? 1.1 : f.kind === 'prism' ? 0.35 : 0.42));
+    for (const f of ev.fx) until(f.t + (f.kind === 'spirit' ? f.dur + 0.12 : f.kind === 'nova' ? 1.1 : f.kind === 'prism' ? 0.35 : 0.42));
 
     for (const c of ev.converts) { until(c.t + 0.2); this.at(c.t, () => { const s = this.sprites.get(c.id); if (!s) return; s.special = c.special; fx.pop(Math.min(s.type, 3), X(c.i), Y(c.i), cs, 0.4); this.tween(0.3, (k) => { s.scale = 0.6 + 0.4 * ease.back(k); }); }); }
 
@@ -203,6 +206,23 @@ export class BoardView {
     });
     if (ev.created.length) until(0.42);
     await this.wait(end + 0.03);
+  }
+
+  // o espírito decola, faz uma curva no ar e mergulha no alvo
+  fly({ x, y, tx, ty, el, carry, dur }) {
+    const s = { id: -++this.flights, type: Math.min(el, 3), special: 's', x, y, scale: 1, sx: 1, sy: 1, rot: 0, a: 1, flash: 0, z: 3 }, dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, bend = (this.flights % 2 ? 1 : -1) * Math.min(2.2, 0.8 + d * 0.3), mx = (x + tx) / 2 - (dy / d) * bend, my = (y + ty) / 2 + (dx / d) * bend - 0.6;
+    this.sprites.set(s.id, s); play('fly', s.type); let px = x, py = y, last = 0;
+    this.tween(dur, (k) => {
+      const e = k < 0.25 ? 0 : ((k - 0.25) / 0.75) ** 1.6, a = (1 - e) ** 2, b = 2 * e * (1 - e), c = e * e, lift = Math.sin(Math.PI * Math.min(1, k * 1.1));
+      s.x = a * x + b * mx + c * tx; s.y = a * y + b * my + c * ty - 0.25 * Math.sin(Math.PI * Math.min(1, k * 2)); s.scale = 1 + 0.65 * lift; s.sx = 1 + 0.12 * Math.sin(k * 40); s.rot = Math.max(-0.5, Math.min(0.5, (s.x - px) * 2.4));
+      const v = 1 / Math.max(0.008, (k - last) * dur); this.fx.flight(s.type, this.px(s.x), this.py(s.y), (s.x - px) * v * this.cs, (s.y - py) * v * this.cs, this.cs); px = s.x; py = s.y; last = k;
+      if (k === 1) { this.sprites.delete(s.id); const X = this.px(tx), Y = this.py(ty); this.fx.pop(s.type, X, Y, this.cs, 1.3); this.fx.matter(s.type, X, Y, 3.2 * this.cs, { dur: 0.7 }); this.fx.light(X, Y, COLORS[s.type], 3.4 * this.cs, 1.2, 0.5); this.fx.shake(5); this.push(tx, ty, 6, 2.6); if (!carry) play('hitSpirit', s.type); }
+    });
+  }
+  async do_star({ id, left, fresh, i }) {
+    this.star = id ? { id, left } : null; if (!fresh) return;
+    const [x, y] = this.board.xy(i), s = this.sprites.get(id); this.fx.rays(this.px(x), this.py(y), [1, 0.85, 0.5], 4.6 * this.cs, 1.1); this.fx.light(this.px(x), this.py(y), [1, 0.8, 0.4], 4 * this.cs, 1.2, 0.8); play('radiant');
+    if (s) this.tween(0.4, (k) => { s.scale = 1 + 0.35 * Math.sin(k * Math.PI); s.flash = 0.6 * Math.sin(k * Math.PI); }); this.onStar?.('new'); await this.wait(0.3);
   }
 
   setGround({ i, to, t }) {
@@ -273,7 +293,7 @@ export class BoardView {
   }
 
   async do_finale({ picks }) {
-    this.onBanner?.('Fúria Elemental!'); play('prism'); await this.wait(0.5);
+    this.star = null;     this.onBanner?.('Fúria Elemental!'); play('prism'); await this.wait(0.5);
     picks.forEach(({ i, id, special, t }) => this.at(t, () => {
       const s = this.sprites.get(id), [x, y] = this.board.xy(i); if (!s) return; s.special = special;
       this.fx.bolt(this.r.W / 2, this.oy - 90, this.px(x), this.py(y), this.cs, COLORS[s.type]); this.fx.created(s.type, this.px(x), this.py(y), this.cs * 0.8); play('star', Math.floor(t * 11) % 4);
@@ -300,7 +320,7 @@ export class BoardView {
       let { scale, x, y, rot } = s;
       if (drag && (s.id === drag.a || s.id === drag.b)) { const m = s.id === drag.a ? drag.k : -drag.k; x += drag.dx * m; y += drag.dy * m; if (m > 0) scale *= 1.1; }
       if (this.hint?.includes(s.id)) { const w = Math.sin(T * 7); scale *= 1 + 0.07 * Math.abs(w); rot += w * 0.09; }
-      if (s.special || s.type === PRISM) scale *= 1.03 + 0.04 * Math.sin(T * 5 + s.id);
+      if (s.special === 's') scale *= 1.14; if (s.special || s.type === PRISM) scale *= 1.03 + 0.04 * Math.sin(T * 5 + s.id);
       const d = cs * 1.33 * scale; if (d <= 0) continue;
       if ((s.special || s.type === PRISM) && Math.random() < 0.14 * this.fx.density) this.fx.aurora(s.type, this.px(x), this.py(y), cs, s.special);
       if (s.type === 0 && this.fx.forms[0] === 1 && Math.random() < 0.008 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.6, y: this.py(y) - cs * 0.2, vy: -cs * 0.9, vx: (Math.random() - 0.5) * cs * 0.4, swirl: (Math.random() - 0.5) * 3, drag: 0.4, k: 14, c: [1, 0.75, 0.3], c1: [1, 0.2, 0], s0: cs * 0.08, life: 0.9, glow: true }); // brasas do sol
@@ -315,5 +335,6 @@ export class BoardView {
       const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.source ? 'spring_' + c.source : c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
     });
     this.fx.drawFrags(S);
+    const lit = this.star && this.sprites.get(this.star.id); if (lit) this.fx.radiant(this.px(lit.x), this.py(lit.y), cs, this.star.left);
   }
 }

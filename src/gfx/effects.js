@@ -274,6 +274,33 @@ export class Effects {
     this.flash(COLORS[a].map((v, i) => (v + COLORS[b][i]) / 2), 0.25);
   }
 
+  // rastro do espírito em voo: penas soltas e a matéria do elemento
+  flight(el, x, y, vx, vy, s) {
+    this.light(x, y, COLORS[el], 2.6 * s, 0.5, 0.22); const back = () => ({ x: x + R(-0.25, 0.25) * s, y: y + R(-0.25, 0.25) * s, vx: -vx * R(0.02, 0.14) + R(-0.8, 0.8) * s, vy: -vy * R(0.02, 0.14) + R(-0.8, 0.8) * s });
+    if (el === 0) { this.many(2, () => ({ ...back(), k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.12, 0.02], s0: R(0.4, 0.75) * s, s1: 0.15 * s, life: R(0.25, 0.5), glow: true, a: 0.32, rot: R(0, 6) })); if (Math.random() < 0.4) this.many(1, () => ({ ...back(), k: PT.smoke, c: [0.25, 0.23, 0.22], s0: 0.4 * s, s1: 1.1 * s, life: 0.8, a: 0.3, rot: R(0, 6) })); }
+    else if (el === 1) this.many(2, () => ({ ...back(), k: PT.drop, align: true, g: 9 * s, c: pick(PAL[1]), s0: R(0.12, 0.3) * s, s1: 0.06 * s, life: R(0.3, 0.6) }));
+    else if (el === 2) this.many(2, () => ({ ...back(), k: pick([PT.leaf, PT.shard]), g: 4 * s, c: pick(PAL[2]), s0: R(0.14, 0.32) * s, s1: 0.1 * s, life: R(0.4, 0.8), rot: R(0, 6), vr: R(-7, 7) }));
+    else this.many(2, () => ({ ...back(), k: PT.smoke, c: [0.92, 0.9, 1], s0: 0.35 * s, s1: 1 * s, life: R(0.35, 0.6), a: 0.28, swirl: R(-6, 6), rot: R(0, 6) }));
+    if (Math.random() < 0.22) this.emit({ ...back(), k: PT.feather, c: [1, 1, 1], g: 0.8 * s, s0: 0.36 * s, s1: 0.3 * s, life: R(0.8, 1.3), rot: R(0, 6), vr: R(-3, 3), swirl: R(-2, 2), a: 0.9 });
+  }
+  // poder: o elemento desaba do céu sobre a casa escolhida (a explosão vem em seguida, em `bomb`)
+  strike(el, x, y, s, T) {
+    const h = 7.5 * s, side = el === 3 ? 0 : R(-1.6, 1.6) * s, x0 = x + side, y0 = y - h, vx = -side / T, vy = h / T; this.dim(0.5); this.aura(COLORS[el], 0.6);
+    if (el === 3) this.r.addFx({ kind: 'burst', el: 3, x: x0, y: y0, w: 4.6 * s, h: 4.6 * s, dur: T + 0.35, e0: 0, color: COLORS[3], vx, vy });
+    else for (const [k, w] of [[0, 3.2], [0.09, 2.2]]) this.r.addFx({ kind: 'burst', el: 5, x: x0 - vx * k, y: y0 - vy * k, w: w * s, h: w * s, rot: 0, dur: T + 0.3 + k, e0: el === 0 ? 1.1 : 0, e1: el === 1 ? 0.6 : 1, color: [[0.3, 0.26, 0.25], [0.8, 0.93, 1], [0.6, 0.47, 0.34]][el], vx, vy });
+    for (let i = 0; i < 9; i++) this.many(4, () => { const k = i / 9; return { x: x0 + (x - x0) * k + R(-0.4, 0.4) * s, y: y0 + (y - y0) * k, vx: vx * 0.25 + R(-1, 1) * s, vy: vy * 0.3, delay: k * T, drag: 1.5, k: [PT.flame, PT.drop, PT.shard, PT.spark][el], align: el === 1 || el === 3, rot: R(0, 6), vr: R(-9, 9), c: el === 0 ? [1, 0.78, 0.3] : pick(PAL[el]), c1: el === 0 ? [0.9, 0.12, 0] : null, s0: R(0.22, 0.6) * s, s1: 0.1 * s, life: R(0.3, 0.6), glow: el === 0 || el === 3, a: el === 0 ? 0.5 : 0.9 }; });
+    setTimeout(() => { if (el > 1) this.matter(el, x, y, 6.4 * s, { dur: 1.25 }); this.shake(15); this.punch(0.035); this.r.wave(x, y, 18, 680, 0.9); this.light(x, y, COLORS[el], 7 * s, 2, 0.9);
+      if (el === 2) this.many(22, () => ({ x, y, vx: R(-8, 8) * s, vy: R(-11, -2) * s, g: 24 * s, drag: 0.3, k: pick([PT.shard, PT.shard2]), c: pick(PAL[2]), s0: R(0.2, 0.6) * s, s1: 0.2 * s, life: R(0.6, 1.1), rot: R(0, 6), vr: R(-10, 10) }));
+      if (el === 1) this.many(30, () => ({ x: x + R(-0.6, 0.6) * s, y, vx: R(-7, 7) * s, vy: R(-12, -3) * s, g: 22 * s, drag: 0.4, k: PT.drop, align: true, c: pick(PAL[1]), s0: R(0.14, 0.42) * s, life: R(0.5, 1) }));
+    }, T * 1000);
+  }
+  // luz que emana da peça radiante; quanto menos jogadas restam, mais inquieta
+  radiant(x, y, s, left) {
+    const pu = 0.75 + 0.25 * Math.sin(this.r.time * (left < 2 ? 14 : 4)); this.emit({ x, y, c: [1, 0.78, 0.32], s0: 2.1 * s * pu, s1: 2.1 * s * pu, life: 0.034, glow: true, a: 0.55, drag: 0 });
+    if (Math.random() < 0.03) this.light(x, y, [1, 0.8, 0.4], 2.6 * s, 0.6, 0.7);
+    if (Math.random() < 0.2) { const a = R(0, 6.28); this.emit({ x: x + Math.cos(a) * 0.42 * s, y: y + Math.sin(a) * 0.42 * s, vx: Math.cos(a) * 0.5 * s, vy: Math.sin(a) * 0.5 * s - 0.6 * s, k: PT.dot, c: [1, 0.92, 0.65], c1: [1, 0.55, 0.1], s0: R(0.05, 0.11) * s, s1: 0, life: R(0.5, 0.9), glow: true, swirl: R(-2, 2), drag: 0.5 }); }
+  }
+
   blockerHit(kind, x, y, s, broke) {
     const n = broke ? 1.6 : 0.8;
     if (kind === 'ice') this.many(12 * n, () => ({ x: x + R(-0.3, 0.3) * s, y: y + R(-0.3, 0.3) * s, vx: R(-4, 4) * s, vy: R(-5, 1) * s, g: 16 * s, drag: 0.5, k: PT.ice, c: pick([[0.7, 0.92, 1], [1, 1, 1], [0.45, 0.75, 1]]), s0: R(0.15, 0.42) * s, s1: 0.1 * s, life: R(0.45, 0.8), rot: R(0, 6), vr: R(-10, 10), a: 0.95 }));

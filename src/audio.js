@@ -131,6 +131,12 @@ const S = {
   burn: (n = 1) => { dip(0.3, 0.6); heat = 1; hit('fire0', { vol: 0.95, semi: -5 }); hit('beam0', { vol: 0.75, at: 0.04 }); hit('boom', { vol: 0.35 + Math.min(n, 12) * 0.03, at: 0.1 }); hit('sizzle', { vol: 0.4, at: 0.35 }); },
   shock: (n = 1) => { dip(0.2, 0.7); heat = 1; hit('air1', { vol: 1 }); for (let i = 0; i < Math.min(3 + n / 2, 9); i++) hit('zap', { vol: 0.42, semi: i * 0.9 - 3, at: 0.05 + i * 0.055, pan: (i % 2) * 1.2 - 0.6 }); hit('boom', { vol: 0.5, at: 0.09 }); },
   steam: (n = 1) => { dip(0.2, 0.7); heat = 1; hit('sizzle', { vol: 0.7, semi: -4 }); hit('boom', { vol: 0.95, at: 0.12 }); hit('puff', { vol: 0.7, at: 0.14, semi: -5 }); hit('water0', { vol: 0.5, at: 0.2 }); },
+  // espírito em voo, golpe do espírito, poder solto e peça radiante
+  fly: (el) => { hit('swap', { vol: 0.5, semi: 5 }); hit('beam3', { vol: 0.3, semi: 6 }); element(el, 0.35, 0.05); [0, 1, 2].forEach((i) => hit('harp', { semi: tuned(2 + i), vol: 0.2, at: i * 0.07 })); },
+  hitSpirit: (el) => { hit('boom', { vol: 0.4, semi: 5, vary: 1 }); element(el, 0.7); hit('bell', { semi: tuned(4), vol: 0.16 }); },
+  power: (el) => { dip(0.15, 0.9); heat = 1; hit('beam' + el, { vol: 0.8, semi: -4 }); hit('riser', { vol: 0.3, semi: 9 }); element(el, 0.8); hit('taiko', { vol: 0.6, at: 0.3 }); },
+  ready: (el) => { element(el, 0.4); [0, 2, 4].forEach((n, i) => hit('bell', { semi: tuned(n), vol: 0.26, at: i * 0.07 })); },
+  radiant: () => { [0, 1, 2, 3].forEach((i) => hit('ping', { semi: tuned(3 + i) - 12, vol: 0.2, at: i * 0.06 })); hit('bell', { semi: tuned(5), vol: 0.14, at: 0.2 }); },
   zap: (k = 0) => hit('zap', { vol: 0.24, semi: (k % 8) * 0.8, pan: Math.random() - 0.5 }),
   create: () => { [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i + 2), vol: 0.26, at: i * 0.055, pan: i * 0.3 - 0.45 })); hit('riser', { vol: 0.13, semi: 12 }); },
   crackIce: () => hit('crackIce', { vol: 0.32, vary: 1.5 }), crackStone: () => hit('crackStone', { vol: 0.38, vary: 1.5 }), sizzle: () => hit('sizzle', { vol: 0.28, vary: 1 }), puff: () => hit('puff', { vol: 0.32, vary: 1 }),

@@ -45,7 +45,7 @@ export function makeLevel(rng, kinds, hard = 0.5) {
   // chão inicial: matéria-prima das reações pedidas
   for (const k of react) { let n = 0; for (let t = 0; t < 6 && n < 8; t++) { const s = pick(SPOTS); for (let y = 0; y < N && n < 12; y++) for (let x = 0; x < 4 && n < 12; x++) if (s(x, y)) n += set(x, y, SOIL[k]); } goals.push([k, 5 * Math.round((22 + 30 * hard * rng() + (spring ? 8 : 0)) / 5)]); }
   for (const k of kinds) if (['fire', 'water', 'earth', 'air'].includes(k)) goals.push([k, 5 * Math.round((24 + 22 * hard * rng()) / 5)]);
-  return { map: g.map((r) => r.join('')), goals: goals.slice(0, 4), living: true };
+  return { map: g.map((r) => r.join('')), goals: goals.slice(0, 4), living: true, power: true, radiant: true };
 }
 
 const at = (a, f) => a[Math.min(a.length - 1, Math.floor(a.length * f))], r500 = (v) => Math.round(v / 500) * 500;

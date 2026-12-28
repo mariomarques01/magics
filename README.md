@@ -9,6 +9,7 @@ Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. S
 | Combinação | Resultado |
 |---|---|
 | 4 em linha | Varredura: limpa a linha ou a coluna |
+| Quadrado de 4 | Espírito: voa até o que falta para vencer |
 | L ou T | Bomba elemental: explode ao redor |
 | 5 em linha | Prisma: elimina um elemento inteiro |
 | Especial + especial | Fusão (Vapor, Magma, Nevasca, Tornado de Fogo...) |
@@ -18,6 +19,14 @@ Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água a
 Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. As regras não mudam.
 
 Vitórias seguidas dão peças especiais no começo da fase (varredura, depois bomba, depois prisma). Quando as jogadas acabam, dá para trocar uma ferramenta por mais 5, uma vez por partida.
+
+### Dentro da partida
+
+- **Espírito**: sacode as casas ao lado, voa e atinge o melhor alvo para o objetivo. Trocado com uma varredura ou bomba, leva a peça junto; com outro espírito, saem três; com o prisma, um elemento inteiro levanta voo.
+- **Poderes elementais** (fase 4 em diante): cada peça destruída enche o medalhão do elemento (45 enchem). Cheio, o jogador escolhe uma casa e o elemento cai sobre ela: explosão 3x3, sem gastar jogada, que acende reações e marca o chão.
+- **Peça radiante** (fase 8 em diante): brilha por 4 jogadas; combinada a tempo, vale meio poder.
+
+No teclado, 1 a 4 escolhem o poder; no controle, RB alterna entre os prontos. Cada mecânica é explicada uma vez, quando aparece.
 
 ### Capítulos, desafio do dia e evento
 
@@ -45,6 +54,7 @@ npm install
 npm run dev      # servidor local
 npm test         # regras e fases (um robô confere se todas são vencíveis)
 npm run tune     # taxa de vitória simulada; com "-- --write" recalibra jogadas e estrelas
+node scripts/calibrar.js # recalibra objetivos, jogadas e estrelas depois de mudar uma regra
 npm run curva    # taxa de vitória para iniciante, médio e bom ("-- --diarios" para os desafios)
 npm run fases    # recria as fases 33 a 100
 npm run desafios # recria os 140 desafios diários
