@@ -205,11 +205,25 @@ vec3 shade(vec2 p,vec3 n,float d){ float r=length(p); vec3 c=mix(vec3(.02,.12,.4
   vec2 h=rot(.6)*(p-vec2(-.27,.36)); return c+vec3(1)*smoothstep(.17,.09,length(h*vec2(1.,2.1)))*.9+vec3(1)*smoothstep(.06,.03,length(p-vec2(.33,.36)))*.6; }`+e(1.02),re=t(2)+`
 float cr(vec2 p,float w,float h){ p.y+=.0; return max(abs(p.x)-w,max((p.y-h)+abs(p.x)*1.15,(-p.y-h)+abs(p.x)*.7)*.7); }
 vec2 A(vec2 p){ return p-vec2(.0,.06); } vec2 B(vec2 p){ return rot(-.52)*(p-vec2(.33,-.2)); } vec2 D(vec2 p){ return rot(.5)*(p-vec2(-.34,-.24)); }
-float sd(vec2 p){ return min(cr(A(p),.27,.78),min(cr(B(p),.19,.5),cr(D(p),.18,.45)))-.015; }
+// montinho de terra de onde os cristais brotam (na frente da base deles)
+float crest(float x){ return -.36-.62*x*x+.035*sin(x*9.+1.); }
+float grass(float x){ return .05+.07*abs(sin(x*17.+.12*sin(T*1.8+x*4.+V*6.)))+.03*sin(x*31.); }
+float mound(vec2 p){ vec2 q=p-vec2(0.,-.84); float side=length(vec2(p.x/.78,max(-p.y-.62,0.)/.27))-1.; return max(max(p.y-crest(p.x)-grass(p.x)*.8,side*.6),-q.y-.05)*.8; }
+float gems(vec2 p){ return min(cr(A(p),.27,.78),min(cr(B(p),.19,.5),cr(D(p),.18,.45)))-.015; }
+float sd(vec2 p){ return min(gems(p),mound(p)-.015); }
 vec3 fac(vec2 q,float w,float h){ float x=q.x/w; float l=x<-.3?.78:x<.35?.52:.2; if(q.y>h-w*1.1-abs(q.x)*.0) l+=.24-abs(x)*.12; vec3 c=mix(vec3(.0,.26,.12),vec3(.35,1.,.5),l); c+=vec3(.5,1.,.7)*(smoothstep(.06,.0,abs(x+.3))+smoothstep(.06,.0,abs(x-.35)))*.32; c+=vec3(.3,1.,.4)*.3*smoothstep(.2,-h,q.y); return c; }
-vec3 shade(vec2 p,vec3 n,float d){ float a=cr(A(p),.27,.78),b=cr(B(p),.19,.5),e=cr(D(p),.18,.45); vec3 c; float k; if(a<.015){c=fac(A(p),.27,.78);k=a;} else if(b<e){c=fac(B(p),.19,.5)*.92;k=b;} else {c=fac(D(p),.18,.45)*.96;k=e;}
+vec3 soil(vec2 p,float m){
+  vec4 v=voro(p*3.4+2.7,1.7); vec2 h=hash2(v.zw+2.)-.5; float up=clamp((p.y+.88)/.5,0.,1.);
+  vec3 c=mix(vec3(.25,.13,.07),vec3(.74,.47,.26),clamp(.2+up*.65-p.x*.25+h.x*.45,0.,1.)); c*=.8+.4*fbm(p*9.); c=mix(c,vec3(.15,.07,.04),smoothstep(.12,.03,v.x)*.65);
+  for(int i=0;i<3;i++){ float k=float(i); vec2 q=(p-vec2(-.4+.4*k,-.68-.05*mod(k,2.)))/vec2(.13,.095); float l=length(q); c=mix(c,vec3(.1,.07,.07),smoothstep(1.3,1.05,l)*.8); c=mix(c,mix(vec3(.36,.36,.42),vec3(.86,.85,.88),clamp(.5+q.y*.45-q.x*.25,0.,1.)),smoothstep(1.05,.92,l)); } // pedrinhas
+  float g=p.y-crest(p.x),b=grass(p.x); float gr=smoothstep(-.02,.02,g+b*.9);
+  c=mix(c,c*.45,smoothstep(-.12,.0,g+b*.9)*(1.-gr)); c=mix(c,mix(vec3(.12,.42,.06),vec3(.7,.92,.22),clamp(.5+g*4.+.25*sin(p.x*34.),0.,1.)),gr);
+  return mix(c,vec3(.12,.07,.03),smoothstep(-.05,.0,m)*.85); }
+vec3 shade(vec2 p,vec3 n,float d){ float mo=mound(p); if(mo<.012) return soil(p,mo);
+  float a=cr(A(p),.27,.78),b=cr(B(p),.19,.5),e=cr(D(p),.18,.45); vec3 c; float k; if(a<.015){c=fac(A(p),.27,.78);k=a;} else if(b<e){c=fac(B(p),.19,.5)*.92;k=b;} else {c=fac(D(p),.18,.45)*.96;k=e;}
   c=mix(c,vec3(.0,.13,.07),smoothstep(-.045,.01,k)*.85); float sw=smoothstep(.1,.0,abs(p.y-p.x*.5-mod(T*.9+V*3.,4.)+1.6)); c+=vec3(.8,1.,.85)*sw*.55; float pu=.5+.5*sin(T*2.+V*6.);
-  return c+vec3(.4,1.,.5)*smoothstep(.4,.0,length(p-vec2(0,-.25)))*.22*pu+vec3(1)*smoothstep(.05,.02,length((p-vec2(-.12,.42))*vec2(1.6,.7)))*.8; }`+e(1),ie=t(2)+`
+  c*=1.-.45*smoothstep(.16,.0,mo); // sombra no pé do cristal
+  return c+vec3(.4,1.,.5)*smoothstep(.4,.0,length(p-vec2(0,-.25)))*.22*pu+vec3(1)*smoothstep(.05,.02,length((p-vec2(-.12,.42))*vec2(1.6,.7)))*.8; }`+e(1.08),ie=t(2)+`
 vec2 L(vec2 p){ p=rot(-.62+.05*sin(T*1.8+V*5.))*p; p.x+=.12*p.y*p.y; return p-vec2(.03,.04); }
 float sd(vec2 p){ vec2 q=L(p); float d=max(length(q-vec2(.42,0))-.86,length(q+vec2(.42,0))-.86); float st=box(q-vec2(.0,-.8),vec2(.045,.14),.04); return smin(d,st,.05)-.01; }
 vec3 shade(vec2 p,vec3 n,float d){ vec2 q=L(p); float side=step(0.,q.x); float v=abs(fract((q.y-abs(q.x)*.85)*4.6+.1)-.5); vec3 c=mix(vec3(.45,.86,.16),vec3(.08,.5,.15),side*.65+smoothstep(.3,-.7,q.y)*.35); c*=.86+.3*fbm(q*7.+V); c+=vec3(.5,.7,.2)*(1.-side)*.12;
