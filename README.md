@@ -57,7 +57,8 @@ npm run build
 - `src/core/forms.js`: formas dos elementos por fase
 - `src/gfx/`: WebGL2 próprio, sem engine. Peças e efeitos são shaders e partículas; `worlds.js` anima os cenários
 - `src/assets/w*.webp`: cenários 3D já renderizados (cor e profundidade). Para refazer, com o vite na porta 5199 e o Playwright instalado: `node scripts/cenarios/gerar.cjs` (cenas em `placa.js`)
-- `src/view.js`: animação do tabuleiro
+- `src/view.js`: animação do tabuleiro (`LIFE`: jeito de cada peça em repouso)
+- `src/gfx/effects.js`: efeitos. Para atrasar algo use `fx.later`, nunca `setTimeout`: ele segue a câmera lenta e os quadros do jogo
 - `src/synth.js`: síntese dos sons
 - `src/audio.js`: mixagem e música
 - `src/main.js`: telas, HUD e entrada

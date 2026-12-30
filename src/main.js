@@ -340,7 +340,7 @@ view.onCollect = (k, x, y, c) => {
 };
 let slow = 0; // câmera lenta (s) no instante da fusão
 view.onSpendMove = () => { shown.moves = Math.max(0, shown.moves - 1); hud(); };
-view.onPopup = (x, y, pts, el) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]}`; $('#pops').append(d); setTimeout(() => d.remove(), 950); };
+view.onPopup = (x, y, pts, el, chain = 0) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]};--s:${(1 + Math.min(0.8, Math.max(0, Math.log2(pts / 60)) * 0.16 + chain * 0.06)).toFixed(2)};--r:${(Math.random() * 12 - 6).toFixed(1)}deg`; $('#pops').append(d); setTimeout(() => d.remove(), 950); };
 
 let finishing = false, fast = false; // fast: um toque acelera a contagem final
 async function runPhases(it) {
@@ -360,7 +360,7 @@ async function turn(it) {
   const me = board, ok = await runPhases(it);
   if (board !== me) return false;
   if (board.won()) await win();
-  else if (board.moves <= 0) { play('lose'); await view.wait(0.5); if (board === me) lose(); }
+  else if (board.moves <= 0) { play('lose'); view.gloom(true); await view.wait(0.7); if (board === me) lose(); }
   else { busy = false; showTip(); }
   return ok;
 }
@@ -368,7 +368,7 @@ async function win() {
   board.left = board.moves;
   // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
   const me = board; finishing = true;
-  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => { play('firework'); fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4)); });
+  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4), () => play('firework')));
   const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); return view.wait(1.3); });
   await Promise.all([runPhases(board.finale()), announced]);
   finishing = false; if (board !== me) return;
@@ -402,7 +402,7 @@ function lose() {
     dialog(`<h2>Quase lá!</h2><p>As jogadas acabaram. Ainda faltava:</p>${left}<div class="deal"><span><img src="${icons['t_' + k]}" alt="">1 ${TOOL[k]}</span><i>→</i><b>+5 jogadas</b></div>
       <div class="row"><button class="btn alt" data-do="no">Sair</button><button class="btn" data-do="more">Continuar</button></div>`, {
       no: () => { lost(); over(); },
-      more: () => { if (board !== me) return; close(); save.boosters[k]--; persist(); board.extra = true; board.moves += 5; shown.moves = board.moves; tools(); hud(); play('relic'); fx.rays(r.W / 2, 60, [1, 0.85, 0.5], r.W, 1.2); busy = false; idle = 0; },
+      more: () => { if (board !== me) return; close(); save.boosters[k]--; persist(); view.gloom(false); board.extra = true; board.moves += 5; shown.moves = board.moves; tools(); hud(); play('relic'); fx.rays(r.W / 2, 60, [1, 0.85, 0.5], r.W, 1.2); busy = false; idle = 0; },
     });
   } else { lost(); over(); }
   function over() { dialog(`<h2>Não foi desta vez</h2><p>Ainda faltava:</p>${left}<div class="row"><button class="btn alt" data-do="map">Mapa</button><button class="btn" data-do="again">De novo</button></div>`, { map: () => { close(); show('map'); }, again }); }

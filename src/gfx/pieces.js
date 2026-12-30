@@ -125,6 +125,9 @@ void main(){ p*=1.13; float d=hx(p,.72),r=length(p); vec2 q=p; o=vec4(0.,0.,0.,s
   if(r<.44){ NP=17; float kk=.42; PL[0]=vec4(0.,0.,1.,.26); for(int i=0;i<8;i++){ float a=float(i)*.7854+T*.25; vec2 u=vec2(cos(a),sin(a)); PL[1+i]=vec4(normalize(vec3(u*.7,.72)),.36); PL[9+i]=vec4(normalize(vec3(u,-.75)),.32); } float a0,b0; vec3 u,v; hull(vec3(p,1.5),vec3(0.,0.,-1.),a0,b0,u,v); if(b0>a0){ vec3 g=crystal(vec3(p,1.5-a0),vec3(0.,0.,-1.),u,vec3(.4,5.5,2.6),1.7,mat3(1.)); g+=vec3(.42,.02,.22)*(.4+max(dot(u,normalize(L0)),0.)); c=mix(c,g,smoothstep(0.,.03,b0-a0)); } }
   o=over(vec4(min(c,1.)*m,m),o); }`);
 
+// luz pousada numa casa vazia do tabuleiro (cinza; a cor vem de quem desenha)
+const CELL = block(`void main(){ float d=box(p,vec2(.72),.2); float k=smoothstep(.03,-.03,d)*(.34+.3*smoothstep(-.5,.0,d))+exp(-pow(d*17.,2.))*.6+exp(-max(d,0.)*9.)*.2*smoothstep(1.,.8,max(abs(p.x),abs(p.y))); o=vec4(min(k,1.)); }`);
+
 // blocos: relevo vindo de uma altura, luz única vinda de cima à esquerda
 const RELIEF = (h) => `${h}
 vec3 rn(vec2 q,float s){ vec2 k=vec2(.014,0.); return normalize(vec3((H(q-k)-H(q+k))/.028*s,(H(q-k.yx)-H(q+k.yx))/.028*s,1.)); }`;
@@ -163,5 +166,5 @@ export const PIECES = (HEAD, LIB) => Object.fromEntries(Object.entries({
   fire1: piece(0, fromSig(11, 0.45, 0.98, 0, 'o*=smoothstep(.8,.62,length(vp()));', [['float R=.47*e', 'float R=.54*e'], ['(4.6-4.2*c1.r)', '(5.4-4.2*c1.r)']])), water1: SNOW, earth1: piece(2, fromSig(17, 0.45, 1.13, -0.03, 'o.rgb*=mix(vec3(1.25),vec3(1.7,1.55,1.6),smoothstep(-.45,-.2,p.y));', [['(i==0?.18:.095+.06*', '(i==0?.235:.125+.07*'], ['i==0?1.36:.58+.42*', 'i==0?1.34:.62+.42*'], ['<.78*SO', '<.64*SO'], ['(i==0?0.:.19)', '(i==0?0.:.23)']]), 2.6, 0.6), air1: STORM,
   fire2: piece(0, fromSig(12, 0.45, 1.13, 0, '', [['ax=-.5+.18*sin(T*1.6)', 'ax=-.98+.12*sin(T*1.6)'], ['ay=T*1.9', 'ay=T*.8']]), 2.6, 0.5), water2: piece(1, fromSig(15, 0.45, 1.24, 0, 'o.rgb=o.rgb*vec3(1.1,1.4,1.5)+vec3(0.,.05,.1)*o.a;', [['cam(p*1.02,.86,', 'cam(p*1.02,1.12,']])), earth2: LEAF, air2: PLUME,
   fire3: EMBER, water3: STEEL, earth3: WOOD, air3: AMETHYST,
-  suprema: SUPREMA, prism: PRISM, relic: RELIC, ice: ICE, stone: STONE, lava: LAVA, fog: FOG, rune: RUNE, seal: SEAL, medal: MEDAL, hammer: HAMMER,
+  cell: CELL, suprema: SUPREMA, prism: PRISM, relic: RELIC, ice: ICE, stone: STONE, lava: LAVA, fog: FOG, rune: RUNE, seal: SEAL, medal: MEDAL, hammer: HAMMER,
 }).map(([k, f]) => [k, f(HEAD, LIB)]));

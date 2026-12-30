@@ -134,7 +134,7 @@ h1 small::after,.sub::after{transform:scaleX(-1)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #pops,#banner{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .pop{position:absolute;font-size:25px;color:#fff;text-shadow:0 0 3px var(--c),0 0 10px var(--c),0 0 18px var(--c),0 2px 3px #000c;animation:rise .95s cubic-bezier(.2,.8,.3,1) forwards}
-@keyframes rise{0%{transform:translate(-50%,-30%) scale(.5);opacity:0}18%{transform:translate(-50%,-60%) scale(1.18);opacity:1}65%{opacity:1}100%{transform:translate(-50%,-170%) scale(1);opacity:0}}
+@keyframes rise{0%{transform:translate(-50%,-30%) scale(.3) rotate(var(--r));opacity:0}14%{transform:translate(-50%,-60%) scale(calc(1.4*var(--s))) rotate(var(--r));opacity:1}30%{transform:translate(-50%,-75%) scale(var(--s)) rotate(0deg)}65%{opacity:1}100%{transform:translate(-50%,-170%) scale(var(--s));opacity:0}}
 #banner{display:grid;place-items:center}
 #banner span{grid-area:1/1;width:100%;padding:.42em 5vw;font-size:min(9.8vw,74px);line-height:1.05;text-align:center;color:#fff6da;text-shadow:0 0 14px var(--c,#b07a1c),0 0 34px var(--c,#b07a1c),0 3px 5px #000;background:linear-gradient(90deg,#06081800,#060818c9 28% 72%,#06081800);border-block:1.5px solid;border-image:linear-gradient(90deg,#f0cd8400,#f0cd84,#f0cd8400) 1;animation:reveal 1.5s cubic-bezier(.16,1,.3,1) forwards}
 /* nome da fusão: discreto, acima do tabuleiro para não cobrir os efeitos */
