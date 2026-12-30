@@ -1,9 +1,5 @@
-import '@fontsource/cinzel/latin-700.css';
-import '@fontsource/cinzel/latin-900.css';
-import '@fontsource/figtree/latin-600.css';
-import '@fontsource/figtree/latin-700.css';
-import './style.css';
-import { Renderer } from './gfx/renderer.js';
+import { stage as kit, ICONS, STILLS } from './stage.js';
+import { guard } from './boot.js';
 import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
 import { FLOOR, governor } from './gfx/quality.js';
@@ -24,24 +20,19 @@ import { unlockAudio, applyVolumes, setMusicWorld, setScene, setSoundForms, play
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui');
 
-let r;
-try { r = new Renderer($('#gl')); } catch (e) {
-  console.error(e);
-  ui.innerHTML = '<div id="veil"><div id="dialog"><h2>Ops!</h2><p>Este jogo precisa de WebGL2. Atualize o navegador ou ative a aceleração gráfica.</p></div></div>';
-  throw e;
-}
+const r = kit.r; // pronto desde a tela de carregamento
 const gov = governor(save.quality + 0.09, navigator.deviceMemory <= 3 ? 0.8 : 1); r.quality = gov.q;
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
-for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', spirit: '3s', prism: 'prism' })) icons[k] = r.icon(t);
+for (const [k, t] of Object.entries(ICONS)) icons[k] = r.icon(t);
 // ícones das três formas de cada elemento
 const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
 let forms = [0, 0, 0, 0];
 function setForms(f) { forms = f; r.setForms(f); fx.forms = f; setSoundForms(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; }); }
 setForms(forms);
 // ferramentas e cenas do mapa usam os mesmos objetos do jogo, em tamanho grande
-for (const [k, n, f] of [['hammer', 'hammer'], ['wind', '3_0'], ['tide', '1_0', [0, 2, 0, 0]]]) { icons['t_' + k] = r.still(n, 176, f); document.querySelector(`[data-boost=${k}] img`).src = icons['t_' + k]; }
+for (const [k, n, f] of STILLS) { icons['t_' + k] = r.still(n, 176, f); document.querySelector(`[data-boost=${k}] img`).src = icons['t_' + k]; }
 const medals = [0, 1, 2, 3, 4].map((k) => r.still('medal' + k, 200));
 let marks = null;
 const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'ice1'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
@@ -88,11 +79,12 @@ const close = () => { $('#veil').hidden = true; };
 
 const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
+  [['sup0'], 'Junte 6 ou mais, em qualquer formato: nasce a peça suprema do elemento. Troque-a com qualquer vizinha!'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
 ];
-const HELP_LIVE = [...HELP.slice(0, 3), [['spirit'], 'Junte um quadrado de 4: nasce uma essência. Combinada, ela se solta e vai até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.']];
+const HELP_LIVE = [...HELP.slice(0, 4), [['spirit'], 'Junte um quadrado de 4: nasce uma essência. Combinada, ela se solta e vai até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.']];
 function helpDialog(back) {
-  const at = screen === 'game' && !day ? level : unlocked(), list = [...HELP_LIVE, ...(at < PER_WORLD && !day ? [HELP[4]] : HELP.slice(3))];
+  const at = screen === 'game' && !day ? level : unlocked(), list = [...HELP_LIVE, ...(at < PER_WORLD && !day ? [HELP[5]] : HELP.slice(4))];
   dialog(`<h2>Como jogar</h2><div class="help">${list.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
 }
 function settings() {
@@ -303,7 +295,7 @@ let tip = null;
 const teach = (k, e) => { if (!save.tips[k] && !tip) tip = [k, e]; };
 function showTip() {
   if (!tip) return; const [k, e = 0] = tip; tip = null; if (save.tips[k]) return; save.tips[k] = 1; persistLocal();
-  const T = { spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada e acerta fraquezas.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
+  const T = { supreme: [SUPREME[e], icons['sup' + e], `Você juntou 6 ou mais e criou a peça suprema: ${SUP_TEXT[e]}. Troque-a com qualquer peça ao lado para soltar o poder.`], spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada e acerta fraquezas.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
   dialog(`<h2>${T[0]}</h2><img class="lesson" src="${T[1]}" alt=""><p>${T[2]}</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: close });
 }
 function tools() {
@@ -316,10 +308,14 @@ function toastTop(t) { const e = document.createElement('div'); e.className = 'n
 function banner(text, c, mini) { const s = document.createElement('span'); s.textContent = text; if (mini) { s.className = 'mini'; s.style.top = Math.max(4, view.py(0) - view.cs * 0.5 - 46) + 'px'; } if (c) s.style.setProperty('--c', c); $('#banner').replaceChildren(s); setTimeout(() => s.remove(), 1500); }
 
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
+const SUPREME = ['Supernova', 'Maremoto', 'Cataclismo', 'Ciclone'], SUP_TEXT = ['explode uma área enorme e chama dois meteoros sobre o que falta para vencer', 'uma onda varre três linhas e a coluna inteira', 'abala meio tabuleiro e atinge todos os obstáculos', 'leva embora dois elementos inteiros e toda a névoa'];
 const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria do Ar!'];
 view.onBlast = (ev) => {
   if (ev.created.some((c) => c.piece.special === 's')) teach('spirit');
-  if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[5], true);
+  const born = ev.created.find((c) => c.piece.special === 'x'), sup = ev.fx.filter((f) => f.kind === 'supreme');
+  if (born) { banner(`${SUPREME[born.piece.type]}!`, PCOL[born.piece.type], true); teach('supreme', born.piece.type); }
+  else if (sup.length) { slow = Math.max(slow, 0.25); banner(sup.length > 1 ? 'Poder Supremo!' : `${SUPREME[sup[0].el]}!`, PCOL[sup[0].el], true); }
+  else if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[5], true);
   if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
 };
 // cascatas longas merecem aplauso
@@ -569,8 +565,8 @@ function frame(now) {
 }
 document.body.dataset.screen = 'title'; titleInfo(); lighten(); setWorld(0, true); backdrop(4, 0, true);
 cloud.begin(() => { if (screen !== 'game') show(screen); }); // sincroniza se a nuvem estiver configurada
-// começa com o cenário já na tela (ou segue sem ele se a rede demorar); os outros vêm em seguida
-Promise.race([r.plate(4).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(4).ready.then(() => [0, 1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
+requestAnimationFrame(frame);
+guard(r, () => { laid = ''; refit(); prev = performance.now(); }); // tela preta ao voltar do segundo plano
 
 os.begin({ back: () => command('back'), restore: (s) => { if (absorb(s) && screen !== 'game') show(screen); } });
 pwa.begin({ changed: titleInfo, ready: () => { if (screen === 'title' && $('#veil').hidden) pwa.update(); }, back: () => command('back') || screen !== 'title' });

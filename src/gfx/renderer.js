@@ -15,6 +15,7 @@ export const TILES = {};
     TILES[`${t}v`] = [e, 2, 0.5, true];
     TILES[`${t}b`] = [e, 3, 0.7, true];
     TILES[`${t}s`] = [e, 4, 0.3, true];
+    TILES[`${t}x`] = ['suprema', 0, t, true];
   });
   Object.assign(TILES, {
     prism: ['prism', 0, 0, true], relic: ['relic', 0, 0, true], fog: ['fog', 0, 0, true],
@@ -60,6 +61,8 @@ class Batch {
 const PLATES = [0, 1, 2, 3, 4].map((w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
 
 export class Renderer {
+  // peso das etapas de init, para a barra de carregamento
+  static STEPS = Object.keys(SH.TILE_FS).length + (Object.keys(SH.BEAM_FS).length + Object.keys(SH.BURST_FS).length + 1) * 1.5 + 9 + 4 + NAMES.length * 0.5;
   constructor(canvas) {
     this.canvas = canvas;
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }));
@@ -69,11 +72,17 @@ export class Renderer {
     this.waves = []; this.fx = []; this.forms = [0, 0, 0, 0]; this.zoom = 0; this.edge = [1, 1, 1, 0];
     this.flash = [1, 1, 1, 0]; this.dim = 0; this.chroma = 0;
     this.bg = { a: 0, b: 0, m: 0, na: 0, nb: 0, scroll: 0 }; // cenário e hora do dia, de → para
-    this.init();
+    this.memo = new Map(); this.lost = false;
+  }
+  // depois que o aparelho desligou a parte gráfica: esquece tudo o que morreu com ela; devolve os cenários a recarregar
+  reset() {
+    const w = Object.keys(this.plates ?? {}).map(Number); this.plates = []; this.scene = this.vol = this.back = this.bgT = this.b1 = this.b1t = this.b2 = this.b2t = this.bigT = this.trayTex = null;
+    this.bgBig = undefined; this.bgFresh = false; this.turn = 0; this.fx = []; this.waves = []; this.need.clear(); return w;
   }
 
-  init() {
-    const gl = this.gl;
+  // prepara tudo em etapas curtas; quem carrega decide quando continuar ({ n }: etapas feitas, { wait }: ms de espera)
+  *init() {
+    const gl = this.gl, par = gl.getExtension('KHR_parallel_shader_compile');
     // cena em ponto flutuante quando o aparelho permite (evita estourar as cores)
     this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -82,11 +91,11 @@ export class Renderer {
     const pend = [];
     const mk = (fs, vs = SH.QUAD_VS) => { const p = this.compile(vs, fs); pend.push(p); return p; };
     const all = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, mk(v)]));
-    this.tileP = all(SH.TILE_FS); this.beamP = all(SH.BEAM_FS); this.burstP = all(SH.BURST_FS); this.boltP = mk(SH.BOLT_FS); pend.length = 0; // efeitos: conferidos no primeiro uso (warm)
-    pend.push(...Object.values(this.tileP)); this.noiseP = mk(SH.NOISE_FS); this.partP = mk(SH.PART_FS);
+    this.tileP = all(SH.TILE_FS); this.beamP = all(SH.BEAM_FS); this.burstP = all(SH.BURST_FS); this.boltP = mk(SH.BOLT_FS); this.noiseP = mk(SH.NOISE_FS); this.partP = mk(SH.PART_FS);
     this.bgP = mk(SH.BG_FS); this.copyP = mk(SH.COPY_FS); this.layP = mk(SH.LAYER_FS); this.brightP = mk(SH.BRIGHT_FS); this.blurP = mk(SH.BLUR_FS); this.postP = mk(SH.POST_FS);
     this.batchP = mk(SH.BATCH_FS, SH.BATCH_VS);
-    pend.forEach((p) => this.link(p));
+    yield { n: 2 };
+    for (const p of pend) { if (par) for (let k = 0; k < 900 && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); k++) yield { wait: 16 }; this.link(p); yield { n: 1 }; }
 
     this.sprites = new Batch(this, 1800);
     this.partA = new Batch(this, 2600);
@@ -102,8 +111,12 @@ export class Renderer {
     this.noise = this.bakeNoise();
     this.partTex = this.bakeParticles();
     this.puv = Array.from({ length: 32 }, (_, i) => { const x = i % 8, y = i >> 3, m = 0.5 / PCELL; return [(x + m) / 8, (y + m) / 4, (x + 1 - m) / 8, (y + 1 - m) / 4]; });
-    this.trayTex = null;
-    this.drawTiles(true);
+    this.trayTex = null; yield { n: 2 };
+    for (const n of NAMES) { this.drawTile(n); yield { n: 0.5 }; }
+    // cada efeito é desenhado uma vez: o primeiro uso de um desenho sempre engasga, melhor que seja aqui
+    this.resize(); const t = this.target(8, 8, this.hdr), f = { x: this.W / 2, y: this.H / 2, w: this.W, h: this.H, t: 0.5, dur: 1, rot: 0, seed: 1, e0: 1, e1: 1, color: [1, 1, 1] };
+    for (const [kind, P] of [['beam', this.beamP], ['burst', this.burstP], ['bolt', { 0: this.boltP }]]) for (const k in P) { gl.enable(gl.BLEND); this.to(t); this.drawFx({ ...f, kind, el: +k }, t); gl.disable(gl.BLEND); yield { n: 0.5 }; }
+    this.free(t);
   }
 
   // placa do cenário: carrega uma vez; até lá (ou se falhar) fica uma cor lisa
@@ -207,13 +220,15 @@ export class Renderer {
       const live = [...this.need].filter((n) => TILES[n][3]), k = Math.min(Math.ceil(live.length / 3), this.light || this.quality < 0.85 ? 3 : 4), at = this.turn ?? 0;
       list = Array.from({ length: k }, (_, i) => live[(at + i) % live.length]); this.turn = live.length ? (at + k) % live.length : 0; this.need.clear();
     }
-    list.forEach((n) => {
-      const [sh, S, V] = TILES[n], i = NAMES.indexOf(n);
-      const u = this.use(this.tileP[/^\d/.test(n) ? sh + this.forms[+n[0]] : sh]);
-      gl.viewport((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE);
-      this.bindFx(u, null); gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    });
+    list.forEach((n) => this.drawTile(n));
+  }
+  drawTile(n) {
+    const gl = this.gl; gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlas.fb); gl.bindVertexArray(this.qvao);
+    const [sh, S, V] = TILES[n], i = NAMES.indexOf(n);
+    const u = this.use(this.tileP[/^\d[^x]/.test(n) ? sh + this.forms[+n[0]] : sh]);
+    gl.viewport((i % COLS) * TILE, Math.floor(i / COLS) * TILE, TILE, TILE);
+    this.bindFx(u, null); gl.uniform4f(u.R, -1, -1, 1, 1); gl.uniform1f(u.T, this.time % 600); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   // peças grandes e animadas da abertura: folha própria, uma parte por quadro
@@ -225,18 +240,24 @@ export class Renderer {
   }
   // desenha uma peça avulsa em tamanho grande (mapa, telas)
   still(name, size = 320, forms = this.forms) {
-    const gl = this.gl, [sh, S, V] = TILES[name], t = this.target(size, size), u = this.use(this.tileP[/^\d/.test(name) ? sh + forms[+name[0]] : sh]), px = new Uint8Array(size * size * 4);
+    const key = [name, size, /^\d[^x]/.test(name) ? forms[+name[0]] : 0].join(); if (!this.memo.has(key)) this.memo.set(key, this.shoot(name, size, forms)); return this.memo.get(key);
+  }
+  shoot(name, size, forms) {
+    const gl = this.gl, [sh, S, V] = TILES[name], t = this.target(size, size), u = this.use(this.tileP[/^\d[^x]/.test(name) ? sh + forms[+name[0]] : sh]), px = new Uint8Array(size * size * 4);
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, size, size); this.bindFx(u, null); gl.uniform1f(u.T, 3.2); gl.uniform1f(u.V, V); gl.uniform1i(u.S, S); this.full(u);
     gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px); this.free(t);
     const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), im = g.createImageData(size, size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = ((size - 1 - y) * size + x) * 4, d = (y * size + x) * 4, a = px[s + 3]; if (a) { for (let k = 0; k < 3; k++) im.data[d + k] = Math.min(255, (px[s + k] * 255) / a); im.data[d + 3] = a; } }
     g.putImageData(im, 0, 0); return c.toDataURL();
   }
-  setForms(f) { this.forms = f; this.drawTiles(true); }
+  setForms(f) { if (this.lost || f.join() === this.forms.join()) { this.forms = f; return; } this.forms = f; this.drawTiles(true); }
 
   // Extrai um tile como imagem para usar na interface (HTML)
   // ícone de um ladrilho; com `over`, a segunda figura vai por cima, menor
   icon(name, over) {
+    const key = ['i', name, over, this.forms].join(); if (!this.memo.has(key)) this.memo.set(key, this.snap(name, over)); return this.memo.get(key);
+  }
+  snap(name, over) {
     const c = this.tileCanvas(name);
     if (over) c.getContext('2d').drawImage(this.tileCanvas(over), TILE * 0.14, TILE * 0.1, TILE * 0.72, TILE * 0.72);
     return c.toDataURL();
@@ -285,6 +306,7 @@ export class Renderer {
   }
 
   render(dt, fill) {
+    if (this.lost) return;
     const gl = this.gl; this.time += dt; this.frame++;
     if (this.showBig) this.drawBig(); this.drawTiles();
     // cenário (30 fps bastam)

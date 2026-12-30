@@ -190,6 +190,13 @@ const GLINT = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float
   for(int L=0;L<2;L++){ float n=L==0?17.:29.,x=a/6.2832*n+float(L)*.5,id=mod(floor(x),n); vec2 h=hash2(vec2(id+float(L)*40.,floor(seed*9.))),h3=hash2(vec2(id+7.,floor(seed*5.)+float(L))); float d=R*(.3+.68*h.x),b=(floor(x)+.3+.4*h.y-float(L)*.5)/n*6.2832; vec2 v=p-vec2(cos(b),sin(b))*d; v=rot(h3.x*6.+t*(h3.y-.5)*9.)*v; float z=(.02+.04*h3.y)*(1.-.5*t),m=smoothstep(z,z*.7,abs(v.x)*1.7+abs(v.y)*.8+max(v.x,v.y)*.3); float tw=.35+.65*pow(.5+.5*sin(T*17.+h.x*40.),2.); c+=(v.x+v.y>0.?mix(C,vec3(1.),.65):C*.75)*m*tw; c+=mix(C,vec3(1.),.4)*exp(-dot(v,v)/(z*z)*1.4)*.3*tw; }
   o+=vec4(c,min(max(c.r,max(c.g,c.b))*.6,.8)); o*=f*smoothstep(1.,.86,r); }`;
 
+// abertura de um poder supremo: a energia é sugada em espiral, vira um núcleo e rompe em casca e raios (E.x: elemento)
+const SUPREMO = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float a=atan(p.y,p.x),c=smoothstep(0.,.3,t),b=clamp((t-.28)/.72,0.,1.),k=1.-pow(1.-b,3.4),f=1.-smoothstep(.35,1.,b); vec2 u=p/max(r,.001); vec3 W=mix(C,vec3(1.),.65);
+  float in1=(1.-step(.001,b)*smoothstep(0.,.12,b))*c; if(in1>0.){ vec3 n=vn(vec3(rot(5.*log(r+.12)+T*7.)*u*.55,r*.5-T*.6+seed)); float s=pow(n.r,2.6)*2.2*smoothstep(1.02-.45*c,.55-.4*c,r)*smoothstep(.0,.1,r); o+=vec4((C*s+W*s*s*.35)*in1,min(s*.4,.7)*in1); }
+  float co=exp(-r*r*mix(260.,60.,c))*c*(1.-smoothstep(.0,.35,b))+exp(-r*r*(14.+60.*b))*step(.001,b)*pow(1.-b,3.)*1.1; o+=vec4((W+.2)*co,co*.8);
+  if(b>0.){ vec3 n=vn(vec3(u*.55,k*.5+seed)),m=vn(vec3(p*1.1/(.35+k),seed-T*.25)); float R=.06+.86*k,d=r-R-(n.b-.5)*.16*k; float sh=exp(-abs(d)*(16.-6.*k))*(.45+n.r)+smoothstep(-.42*k-.02,0.,d)*step(d,0.)*(.03+.75*m.r*m.r*m.g); float ra=(pow(vn(vec3(u*.8,seed+T*.03)).r,3.)*1.5+pow(vn(vec3(u*2.1,seed-T*.05)).b,5.)*1.4)*smoothstep(1.,.1,r)*smoothstep(R+.25,R-.2,r)*(1.-b)*(1.-b); float s=sh*f; vec3 cl=E.x<.5?fireC(clamp(s*.95,0.,1.15))*1.15:C*s+W*s*s*.55; if(E.x>.5&&E.x<1.5) cl+=vec3(.7,.92,1.)*pow(m.g,4.)*s*1.3; if(E.x>1.5&&E.x<2.5){ vec4 v=voro(p*5.+seed,1.); cl+=W*smoothstep(.09,.0,v.x)*s*.9; } if(E.x>2.5){ float q=pow(.5+.5*sin(a*4.+9.*log(r+.1)-T*12.),6.); cl+=W*q*smoothstep(R,R*.4,r)*f*.5; } o+=vec4(cl+(C*.8+W*.4)*ra,min(s*.42+ra*.25,.8)); }
+  o*=smoothstep(1.,.86,r); o.a=min(o.a,.9); }`;
+
 // ---- impacto: três camadas baratas (um plano cada) que dão peso aos golpes
 // frente de choque com fios de energia, estrias e clarão em cruz
 const SHOCK = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; vec2 u=p/max(r,.001); float k=1.-pow(1.-min(t*1.3,1.),3.4),R=.06+.8*k,f=1.-smoothstep(.3,1.,t); vec3 n=vn(vec3(u*.4,seed+t*.2)),m=vn(vec3(u*1.7,seed-t*.6)),l=vn(vec3(u*.9,r*.5-T*.4)); float d=r-R-(n.b-.5)*.09*k;
@@ -205,8 +212,8 @@ const MARK = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float 
 const LANCE = `void main(){ float ax=abs(p.x),hd=min(t*5.,1.)*1.1,en=smoothstep(hd,hd-.12,ax)*smoothstep(1.,.86,ax),op=pow(sin(3.1416*pow(t,.45)),1.4); float x=p.x*E.x; vec3 n=vn(vec3(ax*E.x*.16-T*2.2,p.y*.12,seed)),m=vn(vec3(ax*E.x*.5-T*4.,seed,.3)); float y=p.y+(n.r-.5)*.16*smoothstep(0.,.8,abs(x)),w=.02+.13*op*(.75+.5*m.r); float co=exp(-pow(y/w,2.)*1.6),gl=exp(-abs(y)*5.5)*.5,e1=exp(-pow((abs(y)-.36*op-(m.b-.5)*.2)*22.,2.))*n.b*.9; float src=exp(-length(vec2(x*.9,p.y))*4.)*1.1; o=vec4((C*(gl+e1*1.3+co*.7+src)+vec3(1.)*(co*1.15+src*src))*en*op,min(co*.8+gl*.3,1.)*en*op)*smoothstep(1.,.75,abs(p.y)); }`;
 
 // nenhum destes usa a cena de trás (dispensa a cópia do quadro)
-export const LIGHT_ONLY = new Set([6, 7, 8, 9, 22]);
-export const BURSTS = { 22: { src: GLINT }, 7: { src: SHOCK }, 8: { src: MARK }, 9: { src: LANCE }, 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
+export const LIGHT_ONLY = new Set([6, 7, 8, 9, 22, 23]);
+export const BURSTS = { 22: { src: GLINT }, 23: { src: SUPREMO }, 7: { src: SHOCK }, 8: { src: MARK }, 9: { src: LANCE }, 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
 export const build = (HEAD, LIB, src) => HEAD + LIB + FXLIB + BODY_HEAD + src;
 
 // ---- folha de partículas 8 x 4, assada uma vez com volume e luz

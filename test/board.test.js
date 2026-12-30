@@ -13,7 +13,7 @@ function board(rows, seed = 1) {
 }
 const at = (b, x, y) => b.cells[b.idx(x, y)];
 
-test('combinação de 4 cria especial de linha, 5 cria prisma, L cria bomba', () => {
+test('combinação de 4 cria especial de linha, 5 cria prisma, L cria bomba, 6 cria suprema', () => {
   let b = board(['FFWF', 'WEFE', 'EAWA', 'AWEW']);
   let it = b.play(b.idx(2, 0), b.idx(2, 1));
   it.next();
@@ -24,9 +24,14 @@ test('combinação de 4 cria especial de linha, 5 cria prisma, L cria bomba', ()
   it = b.play(b.idx(2, 0), b.idx(2, 1)); it.next(); ev = it.next().value;
   assert.equal(ev.created[0].piece.type, PRISM);
 
-  b = board(['WFEA', 'AFWE', 'FEFF', 'EFAW']);
+  b = board(['WFEA', 'AFWE', 'FEFA', 'EFAW']);
   it = b.play(b.idx(1, 2), b.idx(1, 3)); it.next(); ev = it.next().value;
   assert.equal(ev.created[0].piece.special, 'b');
+
+  // o mesmo L com uma peça a mais soma 6: suprema
+  b = board(['WFEA', 'AFWE', 'FEFF', 'EFAW']);
+  it = b.play(b.idx(1, 2), b.idx(1, 3)); it.next(); ev = it.next().value;
+  assert.equal(ev.created[0].piece.special, 'x');
 });
 
 test('troca sem combinação não gasta jogada e não altera o tabuleiro', () => {

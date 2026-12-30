@@ -11,6 +11,8 @@ export const WEAKNESS = { ice: FIRE, lava: WATER, stone: EARTH, fog: AIR };
 export const CHARGE = 45;
 // peça radiante: aparece de tempos em tempos e, combinada antes de apagar, vale meia carga
 const STAR_EVERY = 4, STAR_TURNS = 4, STAR_GIFT = Math.ceil(CHARGE / 2);
+// 6 ou mais iguais ligadas criam a peça suprema ('x') do elemento: age ao trocar com qualquer vizinha, ao combinar ou ao ser atingida
+export const SUPREME = 6; const RISE = 0.42; // carga antes do golpe (s)
 const FLIGHT = 0.55; // voo da essência até o alvo (s)
 
 const LINE_STEP = 0.035; // atraso por célula conforme o raio avança (s)
@@ -146,7 +148,7 @@ export class Board {
   isCombo(a, b) {
     const p = this.cells[a].piece, q = this.cells[b].piece;
     if (p.type === RELIC || q.type === RELIC) return false;
-    return p.type === PRISM || q.type === PRISM || !!(p.special && q.special);
+    return p.type === PRISM || q.type === PRISM || p.special === 'x' || q.special === 'x' || !!(p.special && q.special);
   }
 
   validSwap(a, b) {
@@ -261,7 +263,24 @@ export class Board {
       const c = q.fly.carry; if (c === 'b') bomb(i, 1, q.t, q.el); else if (c) line(i, c, q.t, q.el);
       return true;
     };
+    // poder supremo; `other`: elemento da peça com que foi trocada (o Ciclone leva os dois)
+    const supreme = (i, t, el, other = -1) => {
+      const [x, y] = this.xy(i), t0 = t + RISE, src = `x${i}@${t}`, f = { kind: 'supreme', x, y, t, el, rise: RISE, targets: [] }; ev.fx.push(f);
+      const all = (each) => this.cells.forEach((c, j) => { if (!c.void) { const [cx, cy] = this.xy(j); each(j, cx - x, cy - y, c); } });
+      if (el === FIRE) { // Supernova: 5x5 e dois meteoros onde mais ajudam
+        all((j, dx, dy) => { if (Math.max(Math.abs(dx), Math.abs(dy)) <= 2) push(j, t0 + 0.05 * dist(dx, dy), el, src); });
+        for (let k = 0; k < 2; k++) { const at = t0 + 0.55 + k * 0.16, m = { kind: 'meteor', x, y, t: at - 0.4, el, carry: 'b', dur: 0.4, tx: x, ty: y }; ev.fx.push(m); queue.push({ i, t: at, el, src: src + k, fly: m }); }
+      } else if (el === WATER) all((j, dx, dy) => { if (Math.abs(dy) <= 1 || !dx) push(j, t0 + 0.05 * (Math.abs(dy) <= 1 ? Math.abs(dx) : Math.abs(dy)), el, src); }); // Maremoto: três linhas e a coluna
+      else if (el === EARTH) all((j, dx, dy, c) => { if (c.blocker || (dx + dy) % 2 === 0) push(j, t0 + 0.075 * dist(dx, dy), el, src); }); // Cataclismo: casa sim, casa não, e todo obstáculo
+      else { // Ciclone: dois elementos inteiros e toda a névoa
+        const n = [0, 0, 0, 0]; for (const c of this.cells) if (isElement(c.piece) && c.piece.type !== el) n[c.piece.type]++;
+        const o = other >= 0 && other <= AIR && other !== el ? other : n.indexOf(Math.max(...n)), hit = [];
+        all((j, dx, dy, c) => { if (c.fog || c.piece?.type === el || c.piece?.type === o) hit.push([dist(dx, dy), j]); });
+        hit.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, j], k) => { f.targets.push(j); push(j, t0 + k * 0.022, el, src); });
+      }
+    };
     const trigger = (i, p, t) => {
+      if (p.special === 'x') return supreme(i, t, p.type);
       if (p.special === 'h' || p.special === 'v') line(i, p.special, t, p.type);
       else if (p.special === 'b') bomb(i, 1, t, p.type);
       else if (p.special === 's') spirit(i, t, p.type);
@@ -277,10 +296,15 @@ export class Board {
       const p = this.cells[a].piece, q = this.cells[b].piece; // já trocadas: q é a peça arrastada
       const [bx, by] = this.xy(b);
       ev.combo = p.type <= AIR && q.type <= AIR ? [p.type, q.type] : [PRISM, p.type === PRISM ? q.type : p.type];
+      const nova = (t, src) => { ev.fx.push({ kind: 'nova', x: bx, y: by, t }); this.cells.forEach((_, i) => { const [x, y] = this.xy(i); push(i, t + 0.45 + 0.07 * dist(x - bx, y - by), PRISM, src); }); };
       remove(a, 0, p.type); remove(b, 0, q.type);
-      if (p.type === PRISM && q.type === PRISM) {
-        ev.fx.push({ kind: 'nova', x: bx, y: by, t: 0 });
-        this.cells.forEach((_, i) => { const [x, y] = this.xy(i); push(i, 0.45 + 0.07 * dist(x - bx, y - by), PRISM, 'nova'); });
+      if (p.special === 'x' || q.special === 'x') {
+        const [m, o] = q.special === 'x' ? [q, p] : [p, q]; ev.combo = null; supreme(b, 0, m.type, o.type);
+        if (o.special === 'x') { supreme(b, 0.25, o.type, m.type); nova(1, 'nova'); }
+        else if (o.type === PRISM) nova(0.8, 'nova');
+        else if (o.special) trigger(b, o, RISE + 0.1);
+      } else if (p.type === PRISM && q.type === PRISM) {
+        nova(0, 'nova');
       } else if (p.type === PRISM || q.type === PRISM) {
         const o = p.type === PRISM ? q : p;
         if (!o.special) chainBolts(b, o.type, 0, (j, t) => push(j, t, o.type, 'p'));
@@ -316,7 +340,8 @@ export class Board {
       const cells = [...g.cells];
       for (const i of cells) push(i, 0, g.type, 'g' + gi);
       let special = null;
-      if (Math.max(g.h, g.v) >= 5) special = 'p';
+      if (cells.length >= SUPREME) special = 'x';
+      else if (Math.max(g.h, g.v) >= 5) special = 'p';
       else if (g.h && g.v) special = 'b';
       else if (Math.max(g.h, g.v) === 4) special = this.lastDir ?? (this.rng() < 0.5 ? 'h' : 'v');
       else if (g.sq) special = 's';

@@ -11,6 +11,7 @@ var WEAKNESS = {
 	fog: 3
 };
 var STAR_EVERY = 4, STAR_TURNS = 4, STAR_GIFT = Math.ceil(22.5);
+var RISE = .42;
 var FLIGHT = .55;
 var LINE_STEP = .035;
 function mulberry(seed) {
@@ -230,7 +231,7 @@ var Board = class {
 	isCombo(a, b) {
 		const p = this.cells[a].piece, q = this.cells[b].piece;
 		if (p.type === 5 || q.type === 5) return false;
-		return p.type === 4 || q.type === 4 || !!(p.special && q.special);
+		return p.type === 4 || q.type === 4 || p.special === "x" || q.special === "x" || !!(p.special && q.special);
 	}
 	validSwap(a, b) {
 		if (!this.movable(a) || !this.movable(b) || !this.adjacent(a, b)) return false;
@@ -445,7 +446,74 @@ var Board = class {
 			else if (c) line(i, c, q.t, q.el);
 			return true;
 		};
+		const supreme = (i, t, el, other = -1) => {
+			const [x, y] = this.xy(i), t0 = t + RISE, src = `x${i}@${t}`, f = {
+				kind: "supreme",
+				x,
+				y,
+				t,
+				el,
+				rise: RISE,
+				targets: []
+			};
+			ev.fx.push(f);
+			const all = (each) => this.cells.forEach((c, j) => {
+				if (!c.void) {
+					const [cx, cy] = this.xy(j);
+					each(j, cx - x, cy - y, c);
+				}
+			});
+			if (el === 0) {
+				all((j, dx, dy) => {
+					if (Math.max(Math.abs(dx), Math.abs(dy)) <= 2) push(j, t0 + .05 * dist(dx, dy), el, src);
+				});
+				for (let k = 0; k < 2; k++) {
+					const at = t0 + .55 + k * .16, m = {
+						kind: "meteor",
+						x,
+						y,
+						t: at - .4,
+						el,
+						carry: "b",
+						dur: .4,
+						tx: x,
+						ty: y
+					};
+					ev.fx.push(m);
+					queue.push({
+						i,
+						t: at,
+						el,
+						src: src + k,
+						fly: m
+					});
+				}
+			} else if (el === 1) all((j, dx, dy) => {
+				if (Math.abs(dy) <= 1 || !dx) push(j, t0 + .05 * (Math.abs(dy) <= 1 ? Math.abs(dx) : Math.abs(dy)), el, src);
+			});
+			else if (el === 2) all((j, dx, dy, c) => {
+				if (c.blocker || (dx + dy) % 2 === 0) push(j, t0 + .075 * dist(dx, dy), el, src);
+			});
+			else {
+				const n = [
+					0,
+					0,
+					0,
+					0
+				];
+				for (const c of this.cells) if (isElement(c.piece) && c.piece.type !== el) n[c.piece.type]++;
+				const o = other >= 0 && other <= 3 && other !== el ? other : n.indexOf(Math.max(...n)), hit = [];
+				all((j, dx, dy, c) => {
+					if (c.fog || c.piece?.type === el || c.piece?.type === o) hit.push([dist(dx, dy), j]);
+				});
+				hit.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, j], k) => {
+					f.targets.push(j);
+					push(j, t0 + k * .022, el, src);
+				});
+			}
+		};
 		const trigger = (i, p, t) => {
+			if (p.special === "x") return supreme(i, t, p.type);
 			if (p.special === "h" || p.special === "v") line(i, p.special, t, p.type);
 			else if (p.special === "b") bomb(i, 1, t, p.type);
 			else if (p.special === "s") spirit(i, t, p.type);
@@ -468,20 +536,31 @@ var Board = class {
 			const p = this.cells[a].piece, q = this.cells[b].piece;
 			const [bx, by] = this.xy(b);
 			ev.combo = p.type <= 3 && q.type <= 3 ? [p.type, q.type] : [4, p.type === 4 ? q.type : p.type];
-			remove(a, 0, p.type);
-			remove(b, 0, q.type);
-			if (p.type === 4 && q.type === 4) {
+			const nova = (t, src) => {
 				ev.fx.push({
 					kind: "nova",
 					x: bx,
 					y: by,
-					t: 0
+					t
 				});
 				this.cells.forEach((_, i) => {
 					const [x, y] = this.xy(i);
-					push(i, .45 + .07 * dist(x - bx, y - by), 4, "nova");
+					push(i, t + .45 + .07 * dist(x - bx, y - by), 4, src);
 				});
-			} else if (p.type === 4 || q.type === 4) {
+			};
+			remove(a, 0, p.type);
+			remove(b, 0, q.type);
+			if (p.special === "x" || q.special === "x") {
+				const [m, o] = q.special === "x" ? [q, p] : [p, q];
+				ev.combo = null;
+				supreme(b, 0, m.type, o.type);
+				if (o.special === "x") {
+					supreme(b, .25, o.type, m.type);
+					nova(1, "nova");
+				} else if (o.type === 4) nova(.8, "nova");
+				else if (o.special) trigger(b, o, .52);
+			} else if (p.type === 4 && q.type === 4) nova(0, "nova");
+			else if (p.type === 4 || q.type === 4) {
 				const o = p.type === 4 ? q : p;
 				if (!o.special) chainBolts(b, o.type, 0, (j, t) => push(j, t, o.type, "p"));
 				else chainBolts(b, o.type, 0, (j, t) => {
@@ -532,7 +611,8 @@ var Board = class {
 			const cells = [...g.cells];
 			for (const i of cells) push(i, 0, g.type, "g" + gi);
 			let special = null;
-			if (Math.max(g.h, g.v) >= 5) special = "p";
+			if (cells.length >= 6) special = "x";
+			else if (Math.max(g.h, g.v) >= 5) special = "p";
 			else if (g.h && g.v) special = "b";
 			else if (Math.max(g.h, g.v) === 4) special = this.lastDir ?? (this.rng() < .5 ? "h" : "v");
 			else if (g.sq) special = "s";

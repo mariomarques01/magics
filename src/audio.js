@@ -10,7 +10,18 @@ const raw = {}, bufs = {}, last = {};
 // os sons mais repetidos ganham uma segunda gravação, para não soarem idênticos
 const TWICE = new Set(['fire0', 'fire1', 'fire2', 'water0', 'water1', 'water2', 'earth0', 'earth1', 'earth2', 'air0', 'air1', 'air2', 'crackIce', 'crackStone']);
 const queue = [...Object.keys(SOUNDS).filter((n) => !n.startsWith('amb')), 'amb0', ...[...TWICE].map((n) => n + '~2'), 'amb1', 'amb2', 'amb3'];
-(function prep() { const n = queue.shift(); if (!n) return; raw[n] ??= render(n); setTimeout(prep, 12); })();
+// numa linha separada, para não disputar com o desenho da tela; sem ela, aos poucos aqui mesmo
+export function prepare(each) {
+  const total = queue.length; let left = total, end; const ready = new Promise((ok) => { end = ok; });
+  const got = (n, s) => { if (s) raw[n] ??= s; each?.(); if (!--left) end(); };
+  const slow = () => { const n = queue.shift(); if (!n) return; got(n, raw[n] ?? render(n)); setTimeout(slow, 12); };
+  try {
+    const w = new Worker(new URL('./synth.worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data: [n, s] }) => { queue.splice(queue.indexOf(n), 1); got(n, s); if (!queue.length) w.terminate(); };
+    w.onerror = () => { w.terminate(); slow(); }; w.postMessage([...queue]);
+  } catch { slow(); }
+  return { total, ready };
+}
 
 const toBuf = ([l, r], rate = SR) => { const b = ctx.createBuffer(2, l.length, rate); b.getChannelData(0).set(l); b.getChannelData(1).set(r); return b; };
 const buf = (n) => (bufs[n] ??= toBuf((raw[n] ??= render(n))));
@@ -126,6 +137,12 @@ const S = {
   beam: (el) => { dip(0.4); heat = Math.min(1, heat + 0.3); hit('beam' + el, { vol: 0.85, vary: 0.8 }); element(el, 0.4); hit('bell', { semi: tuned(4), vol: 0.09, at: 0.05 }); },
   boom: (el) => { dip(0.2, 0.6); heat = Math.min(1, heat + 0.4); hit('boom', { vol: 0.95, vary: 0.8 }); element(el, 0.8); if (el < 4) hit('beam' + el, { vol: 0.4, at: 0.06, semi: -2 }); },
   prism: () => { dip(0.4, 0.8); heat = 1; hit('riser', { vol: 0.4 }); for (let i = 0; i < 10; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i), vol: 0.3, at: i * 0.055, pan: i % 2 ? 0.5 : -0.5 }); },
+  // suprema: nasce com um acorde que sobe (soft) ou é solta, com carga e golpe
+  supreme: (el, soft) => {
+    dip(soft ? 0.4 : 0.1, soft ? 0.7 : 1.5); heat = 1; hit('riser', { vol: soft ? 0.25 : 0.5, semi: soft ? 7 : 2 }); for (let i = 0; i < 7; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i + (soft ? 2 : 0)), vol: 0.3, at: i * 0.05, pan: i % 2 ? 0.5 : -0.5 });
+    if (soft) { element(el, 0.5, 0.3); return; }
+    hit('boom', { vol: 1, semi: -5, at: 0.42 }); hit('taiko', { vol: 0.8, at: 0.42 }); hit('beam' + el, { vol: 0.9, semi: -3, at: 0.42 }); element(el, 0.95, 0.44); hit('boom', { vol: 0.5, at: 0.72 });
+  },
   fusion: (a, b) => { dip(0.15, 0.8); hit('riser', { vol: 0.25, semi: 7 }); element(a, 0.9); element(b, 0.9, 0.07); [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i), vol: 0.22, at: 0.04 })); },
   // reações do chão vivo
   // essência em voo, golpe da essência, poder solto e peça radiante
