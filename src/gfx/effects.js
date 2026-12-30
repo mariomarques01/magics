@@ -101,11 +101,12 @@ export class Effects {
   }
   // combinação de 3: a matéria irrompe ao longo do alinhamento
   match(el, x, y, s, h, v, chain) {
-    if (el > 3) return; const L = 4.4 + Math.min(chain, 4) * 0.3, S = 2.7, c = this.hues[el], across = h || !v, rot = across ? 0 : Math.PI / 2, calm = this.crowded();
-    if (!calm) { this.mark(el, x, y, 3.3 * s, 1); if (this.mat[el] && (el === 1 || el === 2)) this.later(() => this.craft(el, x, y, (el === 1 ? 6.4 : 5.4) * s, h && v, rot), el === 1 ? 70 : 170); else this.lance(x, y, c, 5 * s, 1.3 * s, rot, 0.4); }
+    if (el > 3) return; const z = this.mat[2] && el === 2 ? 0.74 : 1, L = (4.4 + Math.min(chain, 4) * 0.3) * z, S = 2.7 * z, // a tora é a mais encorpada: menor, para não cobrir as vizinhas
+      c = this.hues[el], across = h || !v, rot = across ? 0 : Math.PI / 2, calm = this.crowded();
+    if (!calm) { this.mark(el, x, y, 3.3 * s, 1); if (this.mat[el] && (el === 1 || el === 2)) this.later(() => this.craft(el, x, y, (el === 1 ? 6.4 : 4) * s, h && v, rot), el === 1 ? 70 : 170); else this.lance(x, y, c, 5 * s, 1.3 * s, rot, 0.4); }
     this.matter(el, x, y - (el === 0 ? 0.15 : 0) * s, (h ? L : S) * s, { h: (v ? L : S) * s, dur: el === 2 ? 0.85 : 0.68 });
     this.r.wave(x, y, el === 0 ? 5 : 3.5, 460, 0.4); this.light(x, y, c, 3.4 * s, 0.95, 0.42);
-    this.shock(x, y, c, (3.4 + Math.min(chain, 5) * 0.7) * s, 0.42 + Math.min(chain, 5) * 0.03); if (chain > 0) this.linger(el, x, y, s, 1.4, 3 + chain * 2);
+    this.shock(x, y, c, (3.4 + Math.min(chain, 5) * 0.7) * z * s, 0.42 + Math.min(chain, 5) * 0.03); if (chain > 0) this.linger(el, x, y, s, 1.4, 3 + chain * 2);
     // segundo tempo: do meio para as pontas, cada casa da trinca solta a figura do elemento
     if (el === 3 && !this.mat[3] && this.forms[3] === 1) this.later(() => this.bolt(x - (across ? 1.6 : 0) * s, y - (across ? 0 : 1.6) * s, x + (across ? 1.6 : 0) * s, y + (across ? 0 : 1.6) * s, s * 1.3, [0.8, 0.7, 1]), 130);
     for (const k of [0, -1, 1]) this.later(() => this.trio(el, x + (across ? k * s : 0), y + (across ? 0 : k * s), s, across, k), 60 + Math.abs(k) * 80);
