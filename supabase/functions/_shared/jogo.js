@@ -29,6 +29,7 @@ var isElement = (p) => !!p && p.type <= 3;
 var Board = class {
 	constructor(level, rng = Math.random) {
 		this.rng = rng;
+		this.mix = level.mix ? [...level.mix].map(Number) : null;
 		this.h = level.map.length;
 		this.w = level.map[0].length;
 		this.moves = level.moves;
@@ -43,6 +44,7 @@ var Board = class {
 			stone: 0,
 			lava: 0,
 			fog: 0,
+			seal: 0,
 			rune: 0,
 			relic: 0
 		};
@@ -74,6 +76,11 @@ var Board = class {
 				c.blocker = "stone";
 				c.hp = "abc".indexOf(ch) + 1;
 				initial.stone++;
+			} else if ("4567".includes(ch)) {
+				c.blocker = "seal";
+				c.hp = 1;
+				c.el = ch - 4;
+				initial.seal++;
 			} else if (ch === "l") {
 				c.blocker = "lava";
 				c.hp = 2;
@@ -98,6 +105,11 @@ var Board = class {
 			n: n ?? initial[k]
 		}));
 		this.fill();
+		for (const [x, y, s] of level.arm ?? []) {
+			const c = this.cells[this.idx(x, y)];
+			if (s === "p") c.piece = this.make(4);
+			else c.piece.special = s;
+		}
 	}
 	make(type, special = null) {
 		return {
@@ -107,7 +119,8 @@ var Board = class {
 		};
 	}
 	randType() {
-		return Math.floor(this.rng() * 4);
+		const m = this.mix;
+		return m ? m[Math.floor(this.rng() * m.length)] : Math.floor(this.rng() * 4);
 	}
 	idx(x, y) {
 		return x < 0 || y < 0 || x >= this.w || y >= this.h ? -1 : y * this.w + x;
@@ -152,10 +165,10 @@ var Board = class {
 				if (this.typeAt(x, y - 1) === this.typeAt(x, y - 2)) bad.add(this.typeAt(x, y - 1));
 				const d = this.typeAt(x - 1, y - 1);
 				if (d >= 0 && d === this.typeAt(x - 1, y) && d === this.typeAt(x, y - 1)) bad.add(d);
-				let t;
+				let t, k = 0;
 				do
 					t = this.randType();
-				while (bad.has(t));
+				while (bad.has(t) && k++ < 60);
 				c.piece = this.make(t);
 			});
 			if (!this.findMatches().length && this.possibleMoves(1).length) return;
@@ -307,6 +320,7 @@ var Board = class {
 			if (hurt.has(key)) return;
 			hurt.add(key);
 			const c = this.cells[i], kind = c.blocker;
+			if (kind === "seal" && el !== c.el && el !== 4 && src !== "hammer" && src[0] !== "x") return;
 			c.hp = Math.max(0, c.hp - (WEAKNESS[kind] === el ? 2 : 1));
 			if (kind === "lava") this.lavaHit = true;
 			if (!c.hp) {
@@ -680,6 +694,7 @@ var Board = class {
 		let best = -1, top = -1;
 		this.cells.forEach((c, i) => {
 			if (c.void || taken.has(i) || c.piece?.type === 5 || !c.blocker && !c.piece) return;
+			if (c.blocker === "seal" && c.el !== el) return;
 			const kind = c.blocker ?? (c.fog ? "fog" : null);
 			let v = this.rng();
 			if (kind) v += (need.has(kind) ? 10 : 3) + (WEAKNESS[kind] === el ? 1 : 0);
@@ -778,7 +793,13 @@ var Board = class {
 		});
 		for (const [i, p] of freshAt) if (this.lineThrough(i) && this.rng() < .8) {
 			const s = this.randType();
-			for (let k = 0; k < 4 && this.lineThrough(i); k++) p.type = (s + k) % 4;
+			const m = this.mix ?? [
+				0,
+				1,
+				2,
+				3
+			], at = m.indexOf(s);
+			for (let k = 0; k < m.length && this.lineThrough(i); k++) p.type = m[(at + k) % m.length];
 		}
 		return {
 			k: "fall",

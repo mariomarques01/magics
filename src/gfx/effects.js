@@ -348,7 +348,12 @@ export class Effects {
     if (Math.random() < 0.2) { const a = R(0, 6.28); this.emit({ x: x + Math.cos(a) * 0.42 * s, y: y + Math.sin(a) * 0.42 * s, vx: Math.cos(a) * 0.5 * s, vy: Math.sin(a) * 0.5 * s - 0.6 * s, k: PT.dot, c: [1, 0.92, 0.65], c1: [1, 0.55, 0.1], s0: R(0.05, 0.11) * s, s1: 0, life: R(0.5, 0.9), glow: true, swirl: R(-2, 2), drag: 0.5 }); }
   }
 
-  blockerHit(kind, x, y, s, broke) {
+  blockerHit(kind, x, y, s, broke, el = 4) {
+    if (kind === 'seal') { // o símbolo se solta em luz e a laje se parte
+      const c = this.hues[Math.min(el, 3)] ?? [1, 0.85, 0.5]; this.glow(x, y, c, 2.6 * s, 0.45, 0.9); this.light(x, y, c, 3 * s, 1.1, 0.4);
+      this.many(16, (i, n) => { const a = (i / n) * 6.28, v = R(2.5, 5.5) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 1.6, k: i % 2 ? PT.star : PT.ice, glow: i % 2 === 1, c, c1: [1, 1, 1], s0: R(0.16, 0.38) * s, s1: 0.05 * s, life: R(0.45, 0.85), rot: R(0, 6), vr: R(-9, 9) }; });
+      return this.many(10, () => ({ x, y, vx: R(-4, 4) * s, vy: R(-6, 0) * s, g: 18 * s, drag: 0.4, k: PT.shard, c: pick([[0.95, 0.75, 0.35], [0.3, 0.31, 0.42]]), s0: R(0.14, 0.36) * s, s1: 0.08 * s, life: R(0.5, 0.85), rot: R(0, 6), vr: R(-10, 10) }));
+    }
     const n = broke ? 1.6 : 0.8;
     if (kind === 'ice') this.many(12 * n, () => ({ x: x + R(-0.3, 0.3) * s, y: y + R(-0.3, 0.3) * s, vx: R(-4, 4) * s, vy: R(-5, 1) * s, g: 16 * s, drag: 0.5, k: PT.ice, c: pick([[0.7, 0.92, 1], [1, 1, 1], [0.45, 0.75, 1]]), s0: R(0.15, 0.42) * s, s1: 0.1 * s, life: R(0.45, 0.8), rot: R(0, 6), vr: R(-10, 10), a: 0.95 }));
     else if (kind === 'stone') { this.many(12 * n, () => ({ x: x + R(-0.3, 0.3) * s, y: y + R(-0.3, 0.3) * s, vx: R(-4, 4) * s, vy: R(-5, 1) * s, g: 20 * s, drag: 0.4, k: PT.shard, c: pick([[0.75, 0.72, 0.7], [0.55, 0.52, 0.52]]), s0: R(0.12, 0.45) * s, s1: 0.1 * s, life: R(0.45, 0.8), rot: R(0, 6), vr: R(-10, 10) })); this.many(3, () => ({ x, y, vx: R(-1, 1) * s, k: PT.smoke, c: [0.5, 0.47, 0.5], s0: 0.6 * s, s1: 1.8 * s, life: 0.9, a: 0.5, rot: R(0, 6) })); if (broke && !this.crowded()) this.cloud(x, y, 2.8 * s, [0.6, 0.57, 0.55], { dens: 0.7, dur: 0.8 }); }

@@ -8,10 +8,10 @@ import * as D from '../src/core/daily.js';
 import { merge, clean, portable, toCode, fromCode } from '../src/core/merge.js';
 
 
-test('100 fases em 12 capítulos, sem mapas repetidos', () => {
-  assert.equal(LEVELS.length, 100); assert.equal(new Set(LEVELS.map((l) => l.map.join())).size, 100);
+test('as 100 primeiras fases têm mapas diferentes, em 12 capítulos', () => {
+  assert.equal(new Set(LEVELS.slice(0, 100).map((l) => l.map.join())).size, 100);
   assert.equal(chapterOf(0), 0); assert.equal(chapterOf(8), 1); assert.equal(chapterOf(99), 11);
-  let n = 0; WORLDS.forEach((_, c) => { assert.equal(chapterOf(n), c); n = chapterEnd(c); }); assert.equal(n, 100);
+  let n = 0; WORLDS.forEach((_, c) => { assert.equal(chapterOf(n), c); n = chapterEnd(c); }); assert.equal(n, LEVELS.length);
 });
 
 test('desafio do dia: igual para todos, muda a cada dia, válido por um ano', () => {

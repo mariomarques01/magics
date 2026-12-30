@@ -4,7 +4,7 @@ import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
 import { FLOOR, governor } from './gfx/quality.js';
 import { Board, CHARGE, ELEMENTS, PRISM } from './core/board.js';
-import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterEnd } from './core/levels.js';
+import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterStart, chapterEnd } from './core/levels.js';
 import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
 import { toCode, fromCode } from './core/merge.js';
 import * as cloud from './cloud.js';
@@ -36,7 +36,7 @@ for (const [k, n, f] of STILLS) { icons['t_' + k] = r.still(n, 176, f); document
 const medals = [0, 1, 2, 3, 4].map((k) => r.still('medal' + k, 200));
 let marks = null;
 const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'ice1'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
-const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia' };
+const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selo' };
 const TOOL = { hammer: 'Martelo de Pedra', wind: 'Mão do Vento', tide: 'Maré' };
 const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
 const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
@@ -81,6 +81,7 @@ const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
   [['sup0'], 'Junte 6 ou mais, em qualquer formato: nasce a peça suprema do elemento. Troque-a com qualquer vizinha!'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
+  [['seal0', 'seal1'], 'Cada selo só se abre com o próprio elemento ao lado.'],
 ];
 const HELP_LIVE = [...HELP.slice(0, 4), [['spirit'], 'Junte um quadrado de 4: nasce uma essência. Combinada, ela se solta e vai até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.']];
 function helpDialog(back) {
@@ -138,13 +139,13 @@ function buildMap() {
   box.style.height = H + 'px';
   // cada capítulo é uma seção própria: o navegador só desenha as que estão perto da tela
   box.innerHTML = WORLDS.map((w, k) => {
-    const s = k * PER_WORLD, e = chapterEnd(k), T = e < n ? pos[e][1] + 150 : 0, B = k ? pos[s][1] + 150 : H, f = Math.max(0, s - 1), all = curve(f, Math.min(n - 1, e)), done = cur > f ? curve(f, Math.min(cur, e)) : '';
+    const s = chapterStart(k), e = chapterEnd(k), T = e < n ? pos[e][1] + 150 : 0, B = k ? pos[s][1] + 150 : H, f = Math.max(0, s - 1), all = curve(f, Math.min(n - 1, e)), done = cur > f ? curve(f, Math.min(cur, e)) : '';
     const got = save.stars.slice(s, e).reduce((a, b) => a + (b || 0), 0), shut = s > open, col = WCOL[w.w];
     // caminho: trilho de pedra escura; a parte vencida vira ouro aceso
     let h = `<section style="top:${T}px;height:${B - T}px;contain-intrinsic-size:${W}px ${B - T}px"><svg width="${W}" height="${B - T}" viewBox="0 ${T} ${W} ${B - T}" fill="none" stroke-linecap="round">`
       + line(all, '#04050d', 24, 'stroke-opacity=".38" transform="translate(0 7)"') + line(all, '#0c0e1d', 18, 'stroke-opacity=".82"') + line(all, '#8f93b5', 1.5, 'stroke-opacity=".28"')
       + (done && line(done, '#ffb84a', 32, 'stroke-opacity=".1"') + line(done, '#ffb84a', 23, 'stroke-opacity=".2"') + line(done, '#7b5018', 13) + line(done, '#e6b45c', 9.5) + line(done, '#fff1c4', 3, 'stroke-opacity=".9"')) + '</svg>';
-    h += `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[s][1] + 98 - T}px;--c1:${col[0]};--c2:${col[1]}"><h2><img src="${formIcons[w.mood][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${(e - s) * 3}</small></span></h2></div>`;
+    h += `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[s][1] + 98 - T}px;--c1:${col[0]};--c2:${col[1]}"><h2><img src="${formIcons[w.mood % 3][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${(e - s) * 3}</small></span></h2></div>`;
     for (let i = s; i < e; i++) {
       const [x, y] = pos[i], j = (i - s) % PER_WORLD, sz = [0, 128, 0, 104, 88, 138, 0, 112][j];
       // paisagem: objetos do lugar flutuando do lado livre do caminho
@@ -163,7 +164,7 @@ function buildMap() {
   sc.onscroll = () => {
     if (screen !== 'map') return; // ocultar o mapa também dispara scroll
     const mid = sc.scrollTop + innerHeight * 0.55; let w = 0;
-    WORLDS.forEach((_, k) => { if (mid < pos[k * PER_WORLD][1] + 130) w = k; });
+    WORLDS.forEach((_, k) => { if (mid < pos[chapterStart(k)][1] + 130) w = k; });
     r.bg.scroll = sc.scrollTop / 1400; setWorld(w); if ($('#world-name').textContent !== WORLDS[w].name) $('#world-name').textContent = WORLDS[w].name;
   };
   sc.onscroll();
@@ -218,7 +219,7 @@ const helpOf = (n) => ((save.fails[n] || 0) >= 6 ? 5 : (save.fails[n] || 0) >= 3
 const boardOf = (n) => new Board({ ...LEVELS[n], moves: LEVELS[n].moves + helpOf(n) });
 function intro(n) {
   const lv = LEVELS[n], b = boardOf(n), more = helpOf(n), f = formsOf(n); setForms(f);
-  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${b.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${more ? `<div class="perks"><b>+${more} jogadas</b><span>Um reforço para você passar desta fase</span></div>` : ''}${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
+  dialog(`<h2>${lv.name ?? `Fase ${n + 1}`}</h2><p class="sub">${lv.name ? `Fase ${n + 1} · ` : ''}Objetivo em ${b.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${more ? `<div class="perks"><b>+${more} jogadas</b><span>Um reforço para você passar desta fase</span></div>` : ''}${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
     <div class="row"><button class="btn alt" data-do="back">Voltar</button><button class="btn" data-do="go">Jogar!</button></div>`, {
     go: () => { close(); start(n, b); }, back: () => { close(); if (screen !== 'map') show('map'); },
   });

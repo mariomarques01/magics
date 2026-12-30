@@ -18,6 +18,7 @@ export const TILES = {};
     TILES[`${t}x`] = ['suprema', 0, t, true];
   });
   Object.assign(TILES, {
+    seal0: ['seal', 0, 0, true], seal1: ['seal', 0, 1, true], seal2: ['seal', 0, 2, true], seal3: ['seal', 0, 3, true],
     prism: ['prism', 0, 0, true], relic: ['relic', 0, 0, true], fog: ['fog', 0, 0, true],
     lava1: ['lava', 0, 1, true], lava2: ['lava', 0, 2, true],
     rune1: ['rune', 0, 1, true], rune2: ['rune', 0, 2, true],

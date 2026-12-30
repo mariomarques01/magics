@@ -35,12 +35,13 @@ const isElement = (p) => !!p && p.type <= AIR;
 export class Board {
   constructor(level, rng = Math.random) {
     this.rng = rng;
+    this.mix = level.mix ? [...level.mix].map(Number) : null; // de onde saem as peças: elemento raro ou ausente
     this.h = level.map.length;
     this.w = level.map[0].length;
     this.moves = level.moves;
     this.score = 0;
     this.chain = 0;
-    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, rune: 0, relic: 0 };
+    this.count = { fire: 0, water: 0, earth: 0, air: 0, ice: 0, stone: 0, lava: 0, fog: 0, seal: 0, rune: 0, relic: 0 };
     this.power = level.power ? [0, 0, 0, 0] : null; this.star = null; this.starIn = level.radiant ? STAR_EVERY - 1 : Infinity;
     this.cells = [];
     const initial = { ...this.count };
@@ -50,6 +51,7 @@ export class Board {
         if (ch === '#') c.void = true;
         else if ('123'.includes(ch)) { c.blocker = 'ice'; c.hp = +ch; initial.ice++; }
         else if ('abc'.includes(ch)) { c.blocker = 'stone'; c.hp = 'abc'.indexOf(ch) + 1; initial.stone++; }
+        else if ('4567'.includes(ch)) { c.blocker = 'seal'; c.hp = 1; c.el = ch - 4; initial.seal++; } // só cede ao próprio elemento
         else if (ch === 'l') { c.blocker = 'lava'; c.hp = 2; initial.lava++; }
         else {
           if (ch === 'f' || ch === 'F') { c.fog = true; initial.fog++; }
@@ -63,11 +65,13 @@ export class Board {
     }
     this.goals = level.goals.map(([k, n]) => ({ k, n: n ?? initial[k] }));
     this.fill();
+    // peças especiais que já vêm no mapa: [x, y, tipo]
+    for (const [x, y, s] of level.arm ?? []) { const c = this.cells[this.idx(x, y)]; if (s === 'p') c.piece = this.make(PRISM); else c.piece.special = s; }
   }
 
   // ---------- utilidades ----------
   make(type, special = null) { return { id: nextId++, type, special }; }
-  randType() { return Math.floor(this.rng() * 4); }
+  randType() { const m = this.mix; return m ? m[Math.floor(this.rng() * m.length)] : Math.floor(this.rng() * 4); }
   idx(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? -1 : y * this.w + x; }
   xy(i) { return [i % this.w, Math.floor(i / this.w)]; }
   neighbors(i) {
@@ -93,7 +97,7 @@ export class Board {
         if (this.typeAt(x - 1, y) === this.typeAt(x - 2, y)) bad.add(this.typeAt(x - 1, y));
         if (this.typeAt(x, y - 1) === this.typeAt(x, y - 2)) bad.add(this.typeAt(x, y - 1));
         const d = this.typeAt(x - 1, y - 1); if (d >= 0 && d === this.typeAt(x - 1, y) && d === this.typeAt(x, y - 1)) bad.add(d); // nem quadrados prontos
-        let t; do t = this.randType(); while (bad.has(t));
+        let t, k = 0; do t = this.randType(); while (bad.has(t) && k++ < 60);
         c.piece = this.make(t);
       });
       if (!this.findMatches().length && this.possibleMoves(1).length) return;
@@ -201,6 +205,7 @@ export class Board {
       if (hurt.has(key)) return;
       hurt.add(key);
       const c = this.cells[i], kind = c.blocker;
+      if (kind === 'seal' && el !== c.el && el !== PRISM && src !== 'hammer' && src[0] !== 'x') return; // elemento errado: o selo nem treme
       c.hp = Math.max(0, c.hp - (WEAKNESS[kind] === el ? 2 : 1));
       if (kind === 'lava') this.lavaHit = true;
       if (!c.hp) { c.blocker = null; this.count[kind]++; shielded.add(i); }
@@ -388,6 +393,7 @@ export class Board {
     const need = new Set(this.goals.filter((g) => this.goalLeft(g) > 0).map((g) => g.k)); let best = -1, top = -1;
     this.cells.forEach((c, i) => {
       if (c.void || taken.has(i) || c.piece?.type === RELIC || (!c.blocker && !c.piece)) return;
+      if (c.blocker === 'seal' && c.el !== el) return;
       const kind = c.blocker ?? (c.fog ? 'fog' : null);
       let v = this.rng();
       if (kind) v += (need.has(kind) ? 10 : 3) + (WEAKNESS[kind] === el ? 1 : 0);
@@ -457,7 +463,7 @@ export class Board {
     for (const [i, p] of freshAt) {
       if (this.lineThrough(i) && this.rng() < 0.8) {
         const s = this.randType();
-        for (let k = 0; k < 4 && this.lineThrough(i); k++) p.type = (s + k) % 4;
+        const m = this.mix ?? [0, 1, 2, 3], at = m.indexOf(s); for (let k = 0; k < m.length && this.lineThrough(i); k++) p.type = m[(at + k) % m.length];
       }
     }
     return { k: 'fall', paths: [...paths.values()], ticks: tick };

@@ -23,7 +23,7 @@ export class BoardView {
 
   attach(board, tint) {
     this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.marks = null; this.clock = 0; this.star = null; this.flights = 0;
-    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1 }));
+    this.cells = board.cells.map((c) => ({ el: c.el, blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
       const s = this.sprite(c.piece, i); s.scale = 0;
@@ -188,7 +188,7 @@ export class BoardView {
       this.at(d.t, () => {
         const c = this.cells[d.i];
         if (d.kind === 'fog') c.fog = false; else { c.hp = d.hp; if (!d.hp) c.blocker = null; }
-        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone') fx.shatter(this.r.uv[d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp); play({ ice: 'crackIce', stone: 'crackStone', lava: 'sizzle', fog: 'puff' }[d.kind]);
+        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone' || d.kind === 'seal') fx.shatter(this.r.uv[d.kind === 'seal' ? 'seal' + c.el : d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp, c.el); if (d.kind === 'seal') play('ready', c.el); play({ ice: 'crackIce', seal: 'crackStone', stone: 'crackStone', lava: 'sizzle', fog: 'puff' }[d.kind]);
         if (d.weak && !d.hp) fx.ring(X(d.i), Y(d.i), COLORS[d.el], cs * 0.5, cs * 2.2, 0.4);
       });
     }
@@ -319,7 +319,7 @@ export class BoardView {
       if (!c.blocker && !c.fog) return;
       const [x, y] = B.xy(i), j = c.hit * 0.08 * Math.sin(T * 60), k = c.grow * (1 + c.hit * 0.1) * ap;
       const d = cs * (c.blocker ? 1.26 : 1.36) * k;
-      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
+      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.blocker === 'seal' ? 'seal' + c.el : c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
     });
     this.fx.drawFrags(S);
     const lit = this.star && this.sprites.get(this.star.id); if (lit) this.fx.radiant(this.px(lit.x), this.py(lit.y), cs, this.star.left);

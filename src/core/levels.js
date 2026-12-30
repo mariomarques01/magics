@@ -6,17 +6,22 @@ import { FIRE, WATER, EARTH, AIR } from './board.js';
 
 import { L } from './levelkit.js';
 import { MORE } from './levels2.js';
+import { BEYOND } from './levels3.js';
 
-// doze capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas
+// dezoito capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas; do 13 em diante há selos, peças já postas e metas que disputam as mesmas jogadas
 const W = (name, w, mood) => ({ name, w, mood, el: [EARTH, WATER, AIR, FIRE][w] });
 export const WORLDS = [
   W('Bosque de Gaia', 0, 0), W('Abismo Azul', 1, 0), W('Picos do Vento', 2, 0), W('Coração do Vulcão', 3, 0),
   W('Bosque Dourado', 0, 1), W('Abismo de Coral', 1, 1), W('Picos do Crepúsculo', 2, 1), W('Vulcão Desperto', 3, 1),
   W('Bosque das Estrelas', 0, 2), W('Abismo Profundo', 1, 2), W('Picos da Aurora', 2, 2), W('Forja do Mundo', 3, 2),
+  W('Ruínas dos Selos', 0, 1), W('Templo Submerso', 1, 2), W('Cidade das Nuvens', 2, 3), W('Cratera Ancestral', 3, 1),
+  W('Jardim das Constelações', 0, 3), W('Trono dos Elementos', 3, 2),
 ];
 export const PER_WORLD = 8;
-export const chapterOf = (n) => Math.min(WORLDS.length - 1, Math.floor(n / PER_WORLD)); // o último capítulo é maior
-export const chapterEnd = (c) => (c === WORLDS.length - 1 ? LEVELS.length : (c + 1) * PER_WORLD);
+const STARTS = [...Array.from({ length: 12 }, (_, k) => k * PER_WORLD), 100, 108, 116, 124, 132, 141]; // onde cada capítulo começa
+export const chapterStart = (c) => STARTS[c];
+export const chapterEnd = (c) => STARTS[c + 1] ?? LEVELS.length;
+export const chapterOf = (n) => { let c = STARTS.length - 1; while (n < STARTS[c]) c--; return c; };
 
 export const LEVELS = [
   L(19, [['earth', 40]], [4500, 10000, 14000], `
@@ -309,7 +314,7 @@ export const LEVELS = [
     l..ll..l`, 'Fim do primeiro ciclo: use tudo o que aprendeu!'),
 ];
 
-LEVELS.push(...MORE);
+LEVELS.push(...MORE, ...BEYOND);
 // as mecânicas entram aos poucos: poderes a partir da fase 4, peça radiante a partir da 8
 export const POWER_FROM = 3, RADIANT_FROM = 7;
 LEVELS.forEach((lv, n) => { lv.power = n >= POWER_FROM; lv.radiant = n >= RADIANT_FROM; });

@@ -9,7 +9,7 @@ const SAY = ['Acendendo o Fogo', 'Enchendo as Águas', 'Erguendo a Terra', 'Sopr
 
 let done = 0, total = 1, shown = 0, watch;
 function paint(k) {
-  shown = Math.max(shown, Math.min(1, k)); $('.bar b').style.transform = `translateX(${(shown - 1) * 100}%)`; $('.pct').textContent = Math.round(shown * 100) + '%';
+  shown = Math.max(shown, Math.min(1, k)); $('.b-bar b').style.transform = `translateX(${(shown - 1) * 100}%)`; $('.pct').textContent = Math.round(shown * 100) + '%';
   const n = Math.min(4, Math.floor(shown * 4.2)); $('.say span').textContent = SAY[n]; root.querySelectorAll('.el').forEach((e, i) => e.classList.toggle('on', shown * 4.2 >= i + 1));
 }
 const tick = (n = 1) => { done += n; paint(done / total); alive(); };
