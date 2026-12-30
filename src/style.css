@@ -8,11 +8,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ivory);font:600 16px/1.45 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-#ui,.screen{position:fixed;inset:0}.full #ui{position:absolute;inset:0 0 auto;height:var(--full)}.full .screen{position:absolute}
-/* instalado no iPhone, 100% pode deixar uma faixa vazia embaixo: 100vh é a tela inteira */
-@media (display-mode:standalone){html,body,#gl{height:100vh}}
-/* iPhone com a barra de status por cima: a página nasce mais curta que a tela (ver platform.js) */
-html.full{height:var(--full);min-height:var(--full)}.full body{height:var(--full)}.full #gl{position:absolute;inset:0 0 auto;height:var(--full)}
+#ui,.screen{position:fixed;inset:0}.full #ui{bottom:auto;height:var(--ui)}.full .screen{position:absolute}
+/* iPhone com a barra de status por cima: a página nasce mais curta que a tela (ver fill, em main.js) */
+html.full{height:var(--full);min-height:var(--full)}.full body{height:var(--full)}.full #gl{bottom:auto;height:var(--full)}
 [hidden]{display:none!important}
 h1,h2,.btn,.ribbon,#banner,.node,.pop,b,.total{font-family:var(--display);font-weight:900}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}

@@ -426,7 +426,7 @@ function press(i) {
   return false;
 }
 stage.addEventListener('pointerdown', (e) => {
-  view.cursor = -1; if (busy || !board) return;
+  view.cursor = -1; if (busy || !board) return; aligned();
   const i = view.cellAt(e.clientX, e.clientY); idle = 0; view.hint = null;
   if (i < 0 || board.cells[i].void) { view.selected = -1; return; }
   if (press(i)) return;
@@ -503,12 +503,21 @@ function gamepads(now) {
 
 // ---------------------------------------------------------------- laço principal
 // iPhone instalado: a janela nasce sem a altura da barra de status e sobra uma faixa vazia embaixo
+// (em pé). O fundo cobre a tela toda; os botões ficam na altura que a janela informou, sempre visíveis.
+// Uma vez ligado, só desliga deitado: esticar a página muda a própria medida da janela.
 function fill() {
-  const H = window.screen.height, gap = H - innerHeight, on = navigator.standalone === true && innerHeight > innerWidth && gap > 0 && gap < 80;
-  document.documentElement.classList.toggle('full', on); if (on) document.documentElement.style.setProperty('--full', H + 'px');
+  if (navigator.standalone !== true) return;
+  const e = document.documentElement, H = window.screen.height, gap = H - innerHeight;
+  if (innerWidth > innerHeight) e.classList.remove('full');
+  else if (gap > 0 && gap < 80) { e.style.setProperty('--full', H + 'px'); e.style.setProperty('--ui', innerHeight + 'px'); e.classList.add('full'); }
 }
-function refit() { fill(); r.resize(); if (screen === 'game' && board) view.layout(stage.getBoundingClientRect()); }
+// o desenho tem de ter exatamente o tamanho exibido, senão o toque cai na casa vizinha
+let laid = '';
+const sizes = () => { const s = stage.getBoundingClientRect(); return [r.canvas.clientWidth, r.canvas.clientHeight, s.left, s.top, s.width, s.height].join(); };
+const aligned = () => { if (sizes() !== laid) refit(); };
+function refit() { fill(); r.resize(); if (screen === 'game' && board) view.layout(stage.getBoundingClientRect()); laid = sizes(); }
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { refit(); if (screen === 'map') buildMap(); }, 80); });
+new ResizeObserver(aligned).observe(r.canvas); new ResizeObserver(aligned).observe(stage);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // abertura: os quatro elementos em órbita do cristal, cada um soltando a própria matéria
