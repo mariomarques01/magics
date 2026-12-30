@@ -13,9 +13,10 @@ const at = (a, f) => a[Math.min(a.length - 1, Math.floor(a.length * f))], r500 =
 const movesFor = (lv, ease, runs) => at(Array.from({ length: runs }, (_, s) => autoplay(lv, 100 + s, 0.55, 50)).map((r) => (r.won ? r.used : 99)).sort((a, b) => a - b), ease);
 
 function fit({ lv, ease }) {
-  let k = 1, goals = lv.goals; const cap = (g) => (['burn', 'shock', 'steam', 'plant'].includes(g) ? 80 : 90);
-  while (lv.goals.some((g) => g[1]) && movesFor({ ...lv, goals }, ease, 30) < SHORT && k < 2.2) { k += 0.15; goals = lv.goals.map(([g, n]) => (n ? [g, Math.max(n, Math.min(cap(g), Math.round((n * k) / 5) * 5))] : [g])); }
-  const moves = Math.max(12, movesFor({ ...lv, goals }, ease, RUNS)), wins = [];
+  let k = 1, goals = lv.goals;
+  while (lv.goals.some((g) => g[1]) && movesFor({ ...lv, goals }, ease, 30) < SHORT && k < 2.2) { k += 0.15; goals = lv.goals.map(([g, n]) => (n ? [g, Math.max(n, Math.min(90, Math.round((n * k) / 5) * 5))] : [g])); }
+  // jogadas demais cansam: se o robô empaca, fica no teto de 28
+  const moves = Math.min(28, Math.max(12, movesFor({ ...lv, goals }, ease, RUNS))), wins = [];
   for (let s = 0; s < RUNS; s++) { const r = autoplay({ ...lv, goals, moves }, 7000 + s, 0.55); if (r.won) { for (const _ of r.board.finale()) { /* bônus */ } wins.push(r.board.score); } }
   wins.sort((a, b) => a - b); const s2 = r500(at(wins, 0.3) * 0.9);
   return { goals, moves, stars: [Math.max(500, r500(s2 * 0.45)), s2, Math.max(s2 + 1000, r500(at(wins, 0.7)))], win: wins.length / RUNS };

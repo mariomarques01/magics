@@ -1,12 +1,10 @@
 // Legenda dos mapas:
 //  .  peça comum        #  vazio             o  relíquia
 //  1-3 gelo (camadas)   a-c pedra (camadas)  l  lava (se espalha)
-//  p  planta   w  poça   e  brasa      (chão do tabuleiro vivo)
-//  P  nascente de plantas  W  de água  E  de brasa   s/S  selo (1/2; só reações quebram)
 //  f  peça na névoa     r/R runa (1/2 camadas)   F  névoa sobre runa
 import { FIRE, WATER, EARTH, AIR } from './board.js';
 
-import { L, V } from './levelkit.js';
+import { L } from './levelkit.js';
 import { MORE } from './levels2.js';
 
 // doze capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas
@@ -21,7 +19,7 @@ export const chapterOf = (n) => Math.min(WORLDS.length - 1, Math.floor(n / PER_W
 export const chapterEnd = (c) => (c === WORLDS.length - 1 ? LEVELS.length : (c + 1) * PER_WORLD);
 
 export const LEVELS = [
-  V('plant', L(14, [['earth', 40]], [5500, 12000, 17000], `
+  L(19, [['earth', 40]], [4500, 10000, 14000], `
     ........
     ........
     ........
@@ -29,71 +27,71 @@ export const LEVELS = [
     ........
     ........
     ........
-    ........`, 'Arraste uma peça para trocar de lugar com a vizinha e junte 3 iguais. A Terra deixa plantas no chão!')),
-  V('burn', L(27, [['burn', 32]], [9500, 21000, 28500], `
+    ........`, 'Arraste uma peça para trocar de lugar com a vizinha e junte 3 iguais.'),
+  L(16, [['fire', 32]], [3500, 8000, 11500], `
     ##....##
     #......#
-    ...pp...
-    ..pppp..
-    ..pppp..
-    ...pp...
+    ........
+    ........
+    ........
+    ........
     #......#
-    ##....##`, 'Junte Fogo em cima das plantas e o mato inteiro pega fogo.')),
-  V(null, L(12, [['rune']], [4000, 9000, 14000], `
+    ##....##`, 'O número lá em cima mostra quantas peças de Fogo ainda faltam.'),
+  L(12, [['rune']], [3500, 8000, 11500], `
     ........
     ........
-    .p....p.
+    ........
     ..rrrr..
     ..rrrr..
     ..rrrr..
-    .p....p.
-    ........`, 'Combine em cima das runas para ativá-las. Junte 4 em linha para varrer a linha ou a coluna.')),
-  V('shock', L(19, [['shock', 22]], [6500, 14000, 22000], `
+    ........
+    ........`, 'Combine em cima das runas para ativá-las. Junte 4 em linha para varrer a linha ou a coluna.'),
+  L(15, [['air', 22]], [3000, 7000, 10000], `
     ...##...
-    .ww..ww.
-    .ww..ww.
+    ........
+    ........
     #......#
     #......#
-    .ww..ww.
-    .ww..ww.
-    ...##...`, 'Junte Ar em cima de uma poça: a descarga corre por todas as poças de uma vez.')),
-  V(null, L(12, [['stone']], [4500, 9500, 13500], `
     ........
     ........
-    ..pppp..
-    .pbbbbp.
-    .pbbbbp.
-    ..pppp..
-    ........
-    ........`, 'As reações também quebram pedras. Queime as plantas em volta delas!')),
-  V('steam', L(15, [['steam', 55]], [9500, 21500, 29000], `
-    ........
-    .ee..ee.
-    .ee..ee.
+    ...##...`, 'O poder do elemento enche conforme você junta peças. Cheio, toque nele e escolha uma casa!'),
+  L(12, [['stone']], [2500, 6000, 10500], `
     ........
     ........
-    .ee..ee.
-    .ee..ee.
-    ........`, 'Junte Água em cima da brasa: o vapor explode tudo em volta.')),
-  V(null, L(14, [['stone'], ['burn', 35]], [8500, 18500, 28500], `
+    ........
+    ..bbbb..
+    ..bbbb..
     ........
     ........
-    bbp..pbb
-    ..p..p..
+    ........`, 'Combine ao lado das pedras para quebrá-las. A Terra quebra duas camadas de uma vez.'),
+  L(19, [['water', 45]], [5000, 11000, 15500], `
+    #......#
+    ........
+    ........
+    ........
+    ........
+    ........
+    ........
+    #......#`, 'Junte 4 em quadrado: nasce uma essência que voa até o que falta.'),
+  L(16, [['stone'], ['fire', 35]], [4500, 10500, 15500], `
+    ........
+    ........
+    bb....bb
+    ........
     ...bb...
-    ..p..p..
-    bbp..pbb
-    ........`, 'Todo incêndio deixa brasas. Jogue Água nelas para emendar uma explosão.')),
-  V(null, L(16, [['rune'], ['stone'], ['shock', 20]], [8500, 19000, 26000], `
-    ##.ww.##
-    #.w..w.#
+    ........
+    bb....bb
+    ........`, 'Junte 5 em linha para criar um prisma, que elimina um elemento inteiro.'),
+  L(14, [['rune'], ['stone'], ['air', 35]], [4500, 10000, 14500], `
+    ##....##
+    #......#
     ..rrrr..
     b.rRRr.b
     b.rRRr.b
     ..rrrr..
-    #.w..w.#
-    ##.ww.##`, 'Troque dois elementos especiais entre si para uma fusão devastadora!')),
-  L(20, [['ice'], ['shock', 25]], [9000, 20500, 33000], `
+    #......#
+    ##....##`, 'Troque dois elementos especiais entre si para uma fusão devastadora!'),
+  L(16, [['ice'], ['air', 30]], [4000, 8500, 12500], `
     ........
     ........
     ........
@@ -102,7 +100,7 @@ export const LEVELS = [
     ........
     ........
     ........`, 'O gelo quebra com combinações ao lado. O Fogo derrete duas camadas de uma vez.'),
-  L(12, [['relic']], [4500, 10500, 15000], `
+  L(12, [['relic']], [4000, 9000, 12500], `
     ..o..o..
     ........
     ........
@@ -111,7 +109,7 @@ export const LEVELS = [
     ........
     ........
     ........`, 'Leve as relíquias até a base do tabuleiro.'),
-  L(15, [['ice'], ['water', 30], ['shock', 22]], [7500, 17000, 24500], `
+  L(18, [['ice'], ['water', 30], ['air', 22]], [5000, 11500, 16000], `
     ........
     ........
     2......2
@@ -120,7 +118,7 @@ export const LEVELS = [
     2......2
     ........
     ........`),
-  L(16, [['rune'], ['steam', 40]], [9000, 20500, 29500], `
+  L(18, [['rune'], ['water', 40]], [5500, 12000, 18000], `
     .r....r.
     rRr..rRr
     .r....r.
@@ -129,7 +127,7 @@ export const LEVELS = [
     .r....r.
     rRr..rRr
     .r....r.`),
-  L(19, [['relic'], ['ice'], ['shock', 22]], [9500, 21000, 32500], `
+  L(17, [['relic'], ['ice'], ['air', 22]], [5500, 12000, 17000], `
     .o....o.
     ........
     ........
@@ -138,7 +136,7 @@ export const LEVELS = [
     ........
     ........
     ........`),
-  L(13, [['fire', 40], ['water', 40]], [4500, 10500, 15000], `
+  L(19, [['fire', 40], ['water', 40]], [4000, 9000, 13500], `
     ##....##
     ##....##
     ........
@@ -147,7 +145,7 @@ export const LEVELS = [
     ........
     ##....##
     ##....##`),
-  L(17, [['ice'], ['burn', 28]], [10000, 22500, 32000], `
+  L(16, [['ice'], ['fire', 40]], [4500, 10000, 15500], `
     ........
     .3....3.
     ........
@@ -156,7 +154,7 @@ export const LEVELS = [
     ........
     .3....3.
     ........`),
-  L(12, [['rune'], ['ice'], ['relic']], [6500, 14500, 20000], `
+  L(17, [['rune'], ['ice'], ['relic']], [5000, 11500, 16500], `
     ...oo...
     ........
     rr....rr
@@ -165,7 +163,7 @@ export const LEVELS = [
     ..2..2..
     ........
     rr....rr`),
-  L(20, [['fog'], ['burn', 26]], [9000, 20500, 29500], `
+  L(15, [['fog'], ['fire', 26]], [4500, 9500, 14000], `
     ........
     ........
     ..ffff..
@@ -174,7 +172,7 @@ export const LEVELS = [
     ..ffff..
     ........
     ........`, 'A névoa prende os elementos. Combine a peça presa, ou use o Ar ao lado para soprá-la.'),
-  L(16, [['air', 40]], [4500, 9500, 14000], `
+  L(22, [['air', 40]], [4000, 8500, 12000], `
     .......
     .......
     ...#...
@@ -183,7 +181,7 @@ export const LEVELS = [
     .......
     .......
     .......`),
-  L(22, [['rune'], ['fog'], ['shock', 18]], [11500, 26000, 37000], `
+  L(13, [['rune'], ['fog'], ['air', 25]], [4500, 10500, 15000], `
     ........
     ........
     .FF..FF.
@@ -192,7 +190,7 @@ export const LEVELS = [
     ..FFFF..
     ........
     ........`),
-  L(20, [['relic'], ['fog'], ['burn', 34]], [12500, 27500, 37000], `
+  L(20, [['relic'], ['fog'], ['fire', 34]], [7000, 15000, 19500], `
     .o.oo.o.
     ........
     ........
@@ -201,7 +199,7 @@ export const LEVELS = [
     ........
     ........
     ........`),
-  L(16, [['air', 30], ['stone'], ['steam', 35]], [8500, 18500, 27000], `
+  L(15, [['air', 30], ['stone'], ['water', 35]], [4500, 10000, 13500], `
     ........
     ..b..b..
     ..b..b..
@@ -210,7 +208,7 @@ export const LEVELS = [
     b..bb..b
     ........
     ........`),
-  L(24, [['rune'], ['burn', 32]], [9500, 21500, 29000], `
+  L(19, [['rune'], ['fire', 32]], [4500, 10000, 14500], `
     ###..###
     ##RRRR##
     #RRRRRR#
@@ -219,7 +217,7 @@ export const LEVELS = [
     #rrrrrr#
     ##rrrr##
     ###..###`),
-  L(17, [['fog'], ['ice'], ['shock', 24]], [9000, 20500, 31000], `
+  L(17, [['fog'], ['ice'], ['air', 24]], [5000, 11500, 16500], `
     ........
     ff.22.ff
     ff.22.ff
@@ -228,7 +226,7 @@ export const LEVELS = [
     22.ff.22
     22.ff.22
     ........`),
-  L(13, [['rune'], ['relic'], ['stone']], [9000, 20000, 26500], `
+  L(20, [['rune'], ['relic'], ['stone']], [7500, 17000, 22500], `
     o..oo..o
     ........
     ........
@@ -237,7 +235,7 @@ export const LEVELS = [
     ........
     ..rrrr..
     ........`),
-  L(15, [['lava'], ['steam', 35]], [8000, 18000, 25500], `
+  L(19, [['lava'], ['water', 35]], [5000, 11000, 15500], `
     ........
     ........
     ........
@@ -246,7 +244,7 @@ export const LEVELS = [
     ...ll...
     ........
     ........`, 'A lava se espalha se você não a atacar a cada jogada. A Água a apaga na hora!'),
-  L(14, [['fire', 65], ['lava']], [8000, 18000, 24000], `
+  L(19, [['fire', 45], ['lava']], [5500, 12000, 17500], `
     ........
     ........
     l......l
@@ -255,7 +253,7 @@ export const LEVELS = [
     l......l
     ll....ll
     ........`),
-  L(14, [['rune'], ['lava'], ['steam', 36]], [9000, 19500, 28000], `
+  L(19, [['rune'], ['lava'], ['water', 36]], [6000, 13500, 18000], `
     ........
     .rr..rr.
     .rr..rr.
@@ -264,7 +262,7 @@ export const LEVELS = [
     .rr..rr.
     .rr..rr.
     l......l`),
-  L(20, [['relic'], ['lava'], ['burn', 36]], [12000, 27000, 38500], `
+  L(17, [['relic'], ['lava'], ['fire', 36]], [6000, 13500, 19000], `
     .o....o.
     ........
     ........
@@ -273,7 +271,7 @@ export const LEVELS = [
     ........
     ........
     l......l`),
-  L(16, [['ice'], ['lava'], ['steam', 36]], [9500, 21000, 29500], `
+  L(22, [['ice'], ['lava'], ['water', 36]], [6500, 14500, 19000], `
     ........
     22....22
     22....22
@@ -282,7 +280,7 @@ export const LEVELS = [
     ........
     22....22
     22....22`),
-  L(15, [['stone'], ['fog'], ['fire', 70]], [9000, 20500, 27000], `
+  L(20, [['stone'], ['fog'], ['fire', 45]], [6000, 13000, 18500], `
     ........
     .cc..cc.
     ........
@@ -291,7 +289,7 @@ export const LEVELS = [
     ........
     .cc..cc.
     ........`),
-  L(12, [['rune'], ['ice'], ['lava']], [5500, 12000, 16500], `
+  L(16, [['rune'], ['ice'], ['lava']], [4500, 10500, 15000], `
     ##....##
     #......#
     ..RRRR..
@@ -300,7 +298,7 @@ export const LEVELS = [
     ..RRRR..
     #......#
     ##.ll.##`),
-  L(15, [['rune'], ['stone'], ['relic'], ['lava']], [9500, 21000, 29500], `
+  L(26, [['rune'], ['stone'], ['relic'], ['lava']], [9000, 20000, 24500], `
     .o.oo.o.
     ........
     .rRRRRr.
@@ -312,7 +310,6 @@ export const LEVELS = [
 ];
 
 LEVELS.push(...MORE);
-// o chão vivo vale no jogo inteiro
 // as mecânicas entram aos poucos: poderes a partir da fase 4, peça radiante a partir da 8
 export const POWER_FROM = 3, RADIANT_FROM = 7;
-LEVELS.forEach((lv, n) => { lv.living = true; lv.power = n >= POWER_FROM; lv.radiant = n >= RADIANT_FROM; });
+LEVELS.forEach((lv, n) => { lv.power = n >= POWER_FROM; lv.radiant = n >= RADIANT_FROM; });

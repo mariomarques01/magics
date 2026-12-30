@@ -22,8 +22,8 @@ export class BoardView {
   constructor(r, fx) { this.r = r; this.fx = fx; this.tasks = []; this.sprites = new Map(); this.cells = []; this.board = null; this.clock = 0; this.pop = 1; }
 
   attach(board, tint) {
-    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.clock = 0; this.star = null; this.flights = 0;
-    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, source: c.source, rune: c.rune, void: c.void, hit: 0, grow: 1, ground: c.ground, soil: c.ground ? 1 : 0 }));
+    this.board = board; this.tint = tint; this.tasks = []; this.sprites.clear(); this.selected = this.cursor = -1; this.drag = null; this.hint = null; this.marks = null; this.clock = 0; this.star = null; this.flights = 0;
+    this.cells = board.cells.map((c) => ({ blocker: c.blocker, hp: c.hp, fog: c.fog, rune: c.rune, void: c.void, hit: 0, grow: 1 }));
     board.cells.forEach((c, i) => {
       if (!c.piece) return;
       const s = this.sprite(c.piece, i); s.scale = 0;
@@ -106,7 +106,7 @@ export class BoardView {
   }
 
   // ---------- fases ----------
-  async run(ph) { this.hint = null; return this['do_' + ph.k](ph); }
+  async run(ph) { this.hint = null; this.marks = null; return this['do_' + ph.k](ph); }
 
   // a peça acompanha o dedo e a vizinha cede o lugar
   dragTo(i, j, k) { this.drag = k > 0.02 ? { i, j, k } : null; }
@@ -184,18 +184,8 @@ export class BoardView {
       this.at(d.t, () => {
         const c = this.cells[d.i];
         if (d.kind === 'fog') c.fog = false; else { c.hp = d.hp; if (!d.hp) c.blocker = null; }
-        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone') fx.shatter(this.r.uv[d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp); if (c.source) fx.pop({ plant: 2, puddle: 1, ember: 0 }[c.source], X(d.i), Y(d.i) - cs * 0.2, cs, 0.5); play({ ice: 'crackIce', stone: 'crackStone', lava: 'sizzle', fog: 'puff', spring: 'puff', seal: 'crackStone' }[d.kind]); if (d.kind === 'seal' && !d.hp) play('rune');
+        c.hit = 1; if (d.kind === 'ice' || d.kind === 'stone') fx.shatter(this.r.uv[d.kind + '1'], X(d.i), Y(d.i), cs, d.hp ? 4 : 10); fx.blockerHit(d.kind, X(d.i), Y(d.i), cs, !d.hp); play({ ice: 'crackIce', stone: 'crackStone', lava: 'sizzle', fog: 'puff' }[d.kind]);
         if (d.weak && !d.hp) fx.ring(X(d.i), Y(d.i), COLORS[d.el], cs * 0.5, cs * 2.2, 0.4);
-      });
-    }
-    for (const g of ev.ground) this.setGround(g);
-    for (const x of ev.reactions) {
-      const [ax, ay] = [X(x.at), Y(x.at)];
-      this.at(x.t, () => { this.onReaction?.(x.kind, ax, ay); play(x.kind, x.cells.length); this.push(...this.board.xy(x.at), 10, 5); fx.reaction(x.kind, ax, ay, cs); });
-      x.cells.forEach((q, k) => { // cada raio parte da casa já atingida mais próxima
-        const [qx, qy] = this.board.xy(q.i); let from = null, best = 1e9;
-        for (const o of x.cells.slice(0, k)) { const [a, b] = this.board.xy(o.i), d = Math.hypot(a - qx, b - qy); if (d < best) { best = d; from = [X(o.i), Y(o.i)]; } }
-        until(q.t + 0.42); this.at(q.t, () => { fx.reactCell(x.kind, X(q.i), Y(q.i), cs, from); this.onCollect?.(x.kind, X(q.i), Y(q.i), COLORS[{ burn: 0, shock: 3, steam: 1 }[x.kind]]); if (k % 3 === 1) play(x.kind === 'shock' ? 'zap' : x.kind === 'burn' ? 'sizzle' : 'puff', k); });
       });
     }
     for (const r of ev.runes) this.at(r.t + 0.08, () => { this.cells[r.i].rune = r.left; play('rune'); fx.rune(X(r.i), Y(r.i), cs); });
@@ -224,17 +214,6 @@ export class BoardView {
     const [x, y] = this.board.xy(i), s = this.sprites.get(id); this.fx.rays(this.px(x), this.py(y), [1, 0.85, 0.5], 4.6 * this.cs, 1.1); this.fx.light(this.px(x), this.py(y), [1, 0.8, 0.4], 4 * this.cs, 1.2, 0.8); play('radiant');
     if (s) this.tween(0.4, (k) => { s.scale = 1 + 0.35 * Math.sin(k * Math.PI); s.flash = 0.6 * Math.sin(k * Math.PI); }); this.onStar?.('new'); await this.wait(0.3);
   }
-
-  setGround({ i, to, t }) {
-    const c = this.cells[i];
-    this.at(t, () => {
-      const id = (c.soilId = (c.soilId ?? 0) + 1), [x, y] = this.board.xy(i); this.fx.soil(to, this.px(x), this.py(y), this.cs);
-      if (to) { c.ground = to; this.tween(0.32, (k) => { if (c.soilId === id) c.soil = ease.back(k); }); }
-      else this.tween(0.3, (k) => { if (c.soilId !== id) return; c.soil = 1 - k; if (k === 1) c.ground = null; });
-    });
-  }
-  async do_bonus({ n }) { this.onBonus?.(n); await this.wait(0.45); }
-  async do_ground({ changes }) { changes.forEach((g) => this.setGround(g)); await this.wait(0.2); }
 
   async do_fall({ paths, ticks }) {
     const T = timeFor(ticks); let landed = 0;
@@ -302,17 +281,21 @@ export class BoardView {
     await this.wait(picks.length * 0.09 + 0.45);
   }
 
+  // acende casas por alguns segundos (onde agir para cumprir o objetivo)
+  mark(cells, dur, el) { this.marks = cells.length ? { cells, t: this.clock, dur, c: COLORS[el ?? 5] } : null; }
+  drawMarks() {
+    const m = this.marks, t = m && this.clock - m.t; if (!m || t > m.dur) { this.marks = null; return; }
+    const f = Math.min(1, t * 5, (m.dur - t) * 3), pu = 0.5 + 0.5 * Math.sin(t * 7 - 1.5), cs = this.cs;
+    for (const i of m.cells) { const [x, y] = this.board.xy(i), b = { x: this.px(x), y: this.py(y), life: 0.034, glow: true, drag: 0 }; this.fx.emit({ ...b, k: 9, c: m.c, s0: cs * (1 + 0.16 * pu), s1: cs * (1 + 0.16 * pu), a: f * (0.75 + 0.25 * pu) }); this.fx.emit({ ...b, c: m.c, s0: cs * 1.5, s1: cs * 1.5, a: f * (0.18 + 0.3 * pu) }); }
+  }
+
   // ---------- desenho ----------
   draw(S) {
     if (!this.board) return;
     const need = this.r.need, all = this.r.uv, U = (n) => { need.add(n); return all[n]; }, cs = this.cs, T = this.r.time, B = this.board, ap = clamp(this.tray);
-    this.cells.forEach((c, i) => {
-      if (!c.ground) return;
-      const [x, y] = B.xy(i), d = cs * 1.12 * Math.max(0, c.soil), a = ap * clamp(c.soil), v = a * (c.ground === 'plant' ? 0.8 : 0.66); S.add(this.px(x), this.py(y), d, d, U(c.ground), v, v, v, a); // mais escuro que as peças
-      if (c.ground === 'ember' && Math.random() < 0.012 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.8, y: this.py(y), vy: -cs, k: 14, swirl: 2, c: [1, 0.7, 0.3], c1: [1, 0.15, 0], s0: cs * 0.09, life: 1, glow: true });
-    });
-    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * (c.ground ? 0.84 : 1.05), cs * (c.ground ? 0.84 : 1.05), U('rune' + c.rune), ap, ap, ap, ap); } });
+    this.cells.forEach((c, i) => { if (c.rune) { const [x, y] = B.xy(i); S.add(this.px(x), this.py(y), cs * 1.05, cs * 1.05, U('rune' + c.rune), ap, ap, ap, ap); } });
     if (this.selected >= 0) { const [x, y] = B.xy(this.selected), k = 1.5 + 0.08 * Math.sin(T * 8); this.fx.emit({ x: this.px(x), y: this.py(y), k: 9, c: [1, 0.95, 0.6], s0: cs * k, s1: cs * k, life: 0.03, glow: true, a: 0.8 }); }
+    this.drawMarks();
     let drag = null; if (this.drag) { const { i, j, k } = this.drag, [ax, ay] = B.xy(i), [bx, by] = B.xy(j); drag = { a: B.cells[i].piece?.id, b: B.cells[j].piece?.id, dx: bx - ax, dy: by - ay, k }; }
     const list = [...this.sprites.values()].sort((a, b) => a.z - b.z);
     for (const s of list) {
@@ -332,7 +315,7 @@ export class BoardView {
       if (!c.blocker && !c.fog) return;
       const [x, y] = B.xy(i), j = c.hit * 0.08 * Math.sin(T * 60), k = c.grow * (1 + c.hit * 0.1) * ap;
       const d = cs * (c.blocker ? 1.26 : 1.36) * k;
-      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.source ? 'spring_' + c.source : c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
+      const L = this.fx.lit(this.px(x), this.py(y)); S.add(this.px(x + j), this.py(y), d, d, U(c.blocker ? c.blocker + c.hp : 'fog'), ap * L[0], ap * L[1], ap * L[2], ap, 0, c.hit * 0.5);
     });
     this.fx.drawFrags(S);
     const lit = this.star && this.sprites.get(this.star.id); if (lit) this.fx.radiant(this.px(lit.x), this.py(lit.y), cs, this.star.left);

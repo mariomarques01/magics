@@ -18,11 +18,9 @@ export const TILES = {};
   });
   Object.assign(TILES, {
     prism: ['prism', 0, 0, true], relic: ['relic', 0, 0, true], fog: ['fog', 0, 0, true],
-    plant: ['plant', 0, 0, true], puddle: ['puddle', 0, 0, true], ember: ['ember', 0, 0, true],
     lava1: ['lava', 0, 1, true], lava2: ['lava', 0, 2, true],
     rune1: ['rune', 0, 1, true], rune2: ['rune', 0, 2, true],
     ice1: ['ice', 0, 1, false], ice2: ['ice', 0, 2, false], ice3: ['ice', 0, 3, false],
-    spring_plant: ['spring', 0, 0, true], spring_puddle: ['spring', 0, 1, true], spring_ember: ['spring', 0, 2, true], seal1: ['seal', 0, 1, false], seal2: ['seal', 0, 2, false],
     hammer: ['hammer', 0, 0, false], medal0: ['medal', 0, 0, false], medal1: ['medal', 0, 1, false], medal2: ['medal', 0, 2, false], medal3: ['medal', 0, 3, false], medal4: ['medal', 0, 4, false],
     stone1: ['stone', 0, 1, false], stone2: ['stone', 0, 2, false], stone3: ['stone', 0, 3, false],
   });
@@ -59,7 +57,7 @@ class Batch {
   }
 }
 
-const PLATES = [0, 1, 2, 3].map((w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
+const PLATES = [0, 1, 2, 3, 4].map((w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
 
 export class Renderer {
   constructor(canvas) {
@@ -112,7 +110,7 @@ export class Renderer {
   plate(w) {
     const P = (this.plates ??= []); if (P[w]) return P[w];
     const gl = this.gl, flat = (c) => { const t = this.tex(1, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([...c, 255])); return t; };
-    const e = (P[w] = { c: flat([[96, 120, 130], [8, 70, 95], [150, 125, 150], [50, 22, 18]][w]), d: flat([204, 204, 204]) });
+    const e = (P[w] = { c: flat([[96, 120, 130], [8, 70, 95], [150, 125, 150], [50, 22, 18], [14, 13, 38]][w]), d: flat([204, 204, 204]) });
     const load = (url, k) => new Promise((ok) => { const im = new Image(); im.onerror = ok; im.onload = () => { const t = this.tex(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.deleteTexture(e[k]); e[k] = t; ok(); }; im.src = url; });
     e.ready = Promise.all([load(PLATES[w][0], 'c'), load(PLATES[w][1], 'd')]); return e;
   }
@@ -189,7 +187,7 @@ export class Renderer {
     const soft = this.light || this.quality < 0.85 ? 3 : 2; // volumes: ainda menores em aparelho lento
     this.vol = this.target(cw / soft, ch / soft, this.hdr); this.back = this.target(cw / 2, ch / 2);
     const k = Math.min(dpr, 1300 / Math.max(w, h)) * Math.min(1, this.quality + 0.15);
-    this.bgT = this.target(w * k, h * k); this.bgFresh = false;
+    this.bgT = this.target(w * k, h * k); this.bgFresh = this.bgBig = false;
     this.b1 = this.target(cw / 4, ch / 4); this.b1t = this.target(cw / 4, ch / 4);
     this.b2 = this.target(cw / 12, ch / 12); this.b2t = this.target(cw / 12, ch / 12);
   }
@@ -290,6 +288,8 @@ export class Renderer {
     const gl = this.gl; this.time += dt; this.frame++;
     if (this.showBig) this.drawBig(); this.drawTiles();
     // cenário (30 fps bastam)
+    const big = this.bg.a === 4 && this.bg.b === 4; // abertura: sem tabuleiro para desenhar, sobra folga para um fundo mais nítido
+    if (big !== this.bgBig) { const k = Math.min(this.dpr, (big ? 1900 : 1300) / Math.max(this.W, this.H)) * (big ? 1 : Math.min(1, this.quality + 0.15)); this.free(this.bgT); this.bgT = this.target(this.W * k, this.H * k); this.bgBig = big; this.bgFresh = false; }
     if (this.frame % 2 || !this.bgFresh) {
       this.to(this.bgT); const u = this.use(this.bgP); const b = this.bg;
       gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.N, b.na + (b.nb - b.na) * Math.min(1, b.m)); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);

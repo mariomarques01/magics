@@ -1,4 +1,4 @@
-// node scripts/cenarios/gerar.cjs [altura] [mundos] [pasta] [amostras]: pinta as placas dos cenários.
+// node scripts/cenarios/gerar.cjs [altura] [mundos] [pasta] [amostras]: pinta as placas dos cenários (4 = abertura).
 // Precisa do Playwright (npx playwright) e do vite rodando na porta 5199.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const [H = 1200, worlds = '0123', out = path.join(__dirname, '../../src/assets'), SS = 2] = process.argv.slice(2);
@@ -8,11 +8,11 @@ const [H = 1200, worlds = '0123', out = path.join(__dirname, '../../src/assets')
   const one = async (w) => {
     const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 1200)));
     await p.goto('http://localhost:5199/scripts/cenarios/vazio.html');
-    await p.evaluate(() => Promise.all([import('/src/gfx/shaders.js'), import('/scripts/cenarios/placa.js')])).catch(() => {}); await p.waitForTimeout(1200); // o vite pode recarregar após uma edição
+    await p.evaluate(() => Promise.all([import('/src/gfx/shaders.js'), import('/scripts/cenarios/placa.js'), import('/scripts/cenarios/altar.js')])).catch(() => {}); await p.waitForTimeout(1200); // o vite pode recarregar após uma edição
     const t0 = Date.now();
     const r = await p.evaluate(async ({ w, H, SS }) => {
-      const { Renderer } = await import('/src/gfx/renderer.js'), { BAKE_FS } = await import('/scripts/cenarios/placa.js'), SH = await import('/src/gfx/shaders.js');
-      const r = new Renderer(document.createElement('canvas')), gl = r.gl, W = H * 2, HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n', P = r.compile(SH.QUAD_VS, BAKE_FS(HEAD, w)); r.link(P); gl.disable(gl.BLEND);
+      const { Renderer } = await import('/src/gfx/renderer.js'), { BAKE_FS } = await import('/scripts/cenarios/placa.js'), { ALTAR_FS } = await import('/scripts/cenarios/altar.js'), SH = await import('/src/gfx/shaders.js');
+      const r = new Renderer(document.createElement('canvas')), gl = r.gl, W = H * 2, HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n', P = r.compile(SH.QUAD_VS, w === 4 ? ALTAR_FS(HEAD) : BAKE_FS(HEAD, w)); r.link(P); gl.disable(gl.BLEND);
       const T = 200, t = r.target(T, T), acc = new Float32Array(W * H * 4), px = new Uint8Array(T * T * 4), u = r.use(P); gl.disable(gl.BLEND);
       for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) for (let k = 0; k < SS * SS; k++) {
         const ox = ((k % SS) + 0.5) / SS - 0.5, oy = (Math.floor(k / SS) + 0.5) / SS - 0.5;

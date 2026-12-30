@@ -42,11 +42,6 @@ test('poder: enche com peças destruídas, não gasta jogada, acerta fraqueza e 
   b.blast({ seeds: [[0, 0, EARTH, 'x']] }); assert.equal(b.power[EARTH], 1);
 });
 
-test('poder acende reações do chão', () => {
-  const b = board(['EAEA', 'AEAE', 'EAEA', 'AEAE'], { power: true, living: true }); b.cells[5].ground = 'plant'; b.cells[6].ground = 'plant'; b.power[FIRE] = CHARGE;
-  assert.equal(b.cast(5, FIRE).next().value.reactions[0].kind, 'burn'); assert.equal(b.count.burn, 2);
-});
-
 test('peça radiante: surge, conta, apaga e vale meio poder', () => {
   const b = board(['EAEA', 'AEAE', 'EAEA', 'AEAE'], { power: true, radiant: true }); let s; do s = b.twinkle(); while (!s);
   assert.ok(s.fresh); const i = b.cells.findIndex((c) => c.piece.id === s.id), el = b.cells[i].piece.type;

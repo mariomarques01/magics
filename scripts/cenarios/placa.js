@@ -4,7 +4,7 @@
 // Para refazer: vite na porta 5199 e node scripts/cenarios/gerar.cjs
 
 // o que muda por mundo: map() = forma (x distância, y material), mat() = cor, sky() = céu
-const COMMON = `
+export const COMMON = `
 in vec2 p; out vec4 o; uniform vec4 V; uniform float asp;
 const float PI=3.14159;
 float h1(vec2 q){ uvec2 k=uvec2(ivec2(floor(q))+4096); uint n=k.x*1597334677u^k.y*3812015801u; n=(n^(n>>15))*2246822519u; n^=n>>13; return float(n&65535u)/65535.; }

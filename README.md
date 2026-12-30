@@ -22,30 +22,18 @@ Vitórias seguidas dão peças especiais no começo da fase (varredura, depois b
 
 ### Dentro da partida
 
+- **Próximo passo**: a faixa acima do tabuleiro diz o que fazer para cumprir o objetivo. Tocar nela, ou em um objetivo, acende as casas.
 - **Essência**: esfera de vidro com um elemento dentro. Ao combinar, sacode as casas ao lado e o elemento dispara até o melhor alvo para o objetivo. Trocada com uma varredura ou bomba, leva a peça junto; com outra essência, saem três; com o prisma, um elemento inteiro se solta.
-- **Poderes elementais** (fase 4 em diante): cada peça destruída enche o medalhão do elemento (45 enchem). Cheio, o jogador escolhe uma casa e o elemento cai sobre ela: explosão 3x3, sem gastar jogada, que acende reações e marca o chão.
+- **Poderes elementais** (fase 4 em diante): cada peça destruída enche o medalhão do elemento (45 enchem). Cheio, o jogador escolhe uma casa e o elemento cai sobre ela: explosão 3x3, sem gastar jogada.
 - **Peça radiante** (fase 8 em diante): brilha por 4 jogadas; combinada a tempo, vale meio poder.
 
 No teclado, 1 a 4 escolhem o poder; no controle, RB alterna entre os prontos. Cada mecânica é explicada uma vez, quando aparece.
 
 ### Capítulos, desafio do dia e evento
 
-- Fases 33 em diante: **nascentes**, que não quebram e vertem planta, poça ou brasa em volta. Fases 65 em diante: **selos**, que só quebram com reação (incêndio, descarga ou vapor).
 - Depois de 3 derrotas na mesma fase, o jogador recebe +3 jogadas; depois de 6, +5.
 - **Desafio do dia**: tabuleiro definido pela data, igual para todos, sem ferramentas. Dias seguidos rendem prêmios.
 - **Evento da semana**: um elemento por semana; cada peça dele destruída vale um ponto.
-
-### Tabuleiro vivo
-
-Vale em todos os mundos. Além do que cada elemento deixa no chão, gelo quebrado vira poça e lava apagada vira brasa. Duas reações na mesma jogada rendem +1 jogada; três ou mais, +2.
-
-A combinação que o jogador faz deixa marca no chão: Terra planta, Água faz poça, Fogo deixa brasa.
-
-- Fogo na planta: incêndio na mancha inteira, que vira brasa.
-- Ar na poça: descarga em todas as poças do tabuleiro.
-- Água na brasa: explosão de vapor, que atinge também as casas em volta.
-
-Água e Ar alastram plantas; o Ar alastra brasas. A cada turno uma planta cresce e as brasas esfriam.
 
 ## Desenvolvimento
 

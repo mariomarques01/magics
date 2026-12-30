@@ -8,9 +8,11 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ivory);font:600 16px/1.45 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-#ui,.screen{position:fixed;inset:0}
+#ui,.screen{position:fixed;inset:0}.full #ui{position:absolute;inset:0 0 auto;height:var(--full)}.full .screen{position:absolute}
 /* instalado no iPhone, 100% pode deixar uma faixa vazia embaixo: 100vh é a tela inteira */
 @media (display-mode:standalone){html,body,#gl{height:100vh}}
+/* iPhone com a barra de status por cima: a página nasce mais curta que a tela (ver platform.js) */
+html.full{height:var(--full);min-height:var(--full)}.full body{height:var(--full)}.full #gl{position:absolute;inset:0 0 auto;height:var(--full)}
 [hidden]{display:none!important}
 h1,h2,.btn,.ribbon,#banner,.node,.pop,b,.total{font-family:var(--display);font-weight:900}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
@@ -84,7 +86,7 @@ h1 small::after,.sub::after{transform:scaleX(-1)}
 #cursor{position:fixed;left:0;top:0;pointer-events:none;--k:linear-gradient(#ffe9a8 0 0);background:var(--k) 0 0/32% 5px,var(--k) 0 0/5px 32%,var(--k) 100% 0/32% 5px,var(--k) 100% 0/5px 32%,var(--k) 0 100%/32% 5px,var(--k) 0 100%/5px 32%,var(--k) 100% 100%/32% 5px,var(--k) 100% 100%/5px 32%;background-repeat:no-repeat;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 7px #ffb52e);transition:transform .09s}#cursor.held{--k:linear-gradient(#fff 0 0);filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 10px #fff)}
 
 /* jogo */
-#game{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);padding:calc(14px + var(--sat)) 10px calc(12px + var(--sab));gap:12px}
+#game{display:grid;grid-template:auto auto minmax(0,1fr) auto auto/minmax(0,1fr);padding:calc(14px + var(--sat)) 10px calc(12px + var(--sab));gap:12px}
 #hud{position:relative;width:min(100%,540px);height:82px;margin:0 auto 8px;display:grid;grid-template-columns:minmax(0,1fr) 98px minmax(0,1fr);align-items:center;border-radius:22px}
 #hud small{display:block;font-size:13px;line-height:1.2;color:var(--soft)}
 .moves{position:relative;width:98px;height:98px;margin:-1px 0 -13px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -107,6 +109,10 @@ h1 small::after,.sub::after{transform:scaleX(-1)}
 .score em{position:absolute;top:50%;width:19px;height:19px;margin:-10px 0 0 -9.5px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 17.8l-6.2 3.4 1.3-7L2 9.3l7-.9z' fill='%23262944' stroke='%23a5a6bd' stroke-width='1.7'/%3E%3C/svg%3E")}
 .score em.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 17.8l-6.2 3.4 1.3-7L2 9.3l7-.9z' fill='%23f7d78f' stroke='%235d390b' stroke-width='1.5'/%3E%3C/svg%3E");animation:thump .5s}
 #stage{touch-action:none;cursor:pointer}
+/* próximo passo do objetivo */
+#step{justify-self:center;align-self:center;display:flex;align-items:center;gap:7px;max-width:100%;min-height:44px;padding:4px 16px 4px 10px;border-radius:22px;background:linear-gradient(#20233fe8,#0c0e20f0) padding-box,var(--metal) border-box;border:1.5px solid transparent;color:var(--ivory);font:600 14.5px/1.2 Figtree,sans-serif;text-align:left;box-shadow:0 5px 14px #0008}
+#step img{width:32px;height:32px;flex:none}#step.off{visibility:hidden}
+.goal{padding:0;border:0;background:none;color:inherit;font:inherit;border-radius:12px}.goal.focus img{filter:drop-shadow(0 0 6px var(--gold)) drop-shadow(0 0 2px var(--gold))}
 /* poderes: medalhões de vidro que enchem com a cor do elemento */
 #powers{display:flex;justify-content:center;gap:14px}#powers[hidden]+#tools{margin-top:0}
 .power{position:relative;width:52px;height:52px;padding:5px;border-radius:50%;--c:#ff6a1f;background:radial-gradient(circle at 50% 30%,#2b2f55,#0b0d1f 72%) content-box,conic-gradient(var(--c) calc(var(--p,0)*1turn),#23263f 0) padding-box,var(--metal) border-box;border:2px solid transparent;background-clip:content-box,padding-box,border-box;box-shadow:0 0 0 1.5px #0a0b18,0 6px 14px #000a;opacity:1;transition:--p .5s,transform .12s}
@@ -168,12 +174,12 @@ h1 small::after,.sub::after{transform:scaleX(-1)}
 .tog[aria-pressed=true] i{background:linear-gradient(#e2ac50,#f5d58d)}.tog[aria-pressed=true] i::after{left:27px}.tog:not([aria-pressed]) i{width:12px;height:12px;border-radius:0;background:none;border:solid var(--gold);border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}.tog:not([aria-pressed]) i::after{display:none}
 
 @media(orientation:landscape) and (max-height:620px),(min-aspect-ratio:13/10){
-  #game{grid-template:minmax(0,1fr) auto auto/minmax(200px,260px) minmax(0,1fr);padding-left:calc(16px + env(safe-area-inset-left,0px));gap:10px}
+  #game{grid-template:minmax(0,1fr) auto auto auto/minmax(200px,260px) minmax(0,1fr);padding-left:calc(16px + env(safe-area-inset-left,0px));gap:10px}
   #hud{grid-column:1;grid-row:1;width:100%;height:auto;margin:auto 0;grid-template-columns:1fr;justify-items:center;padding:14px 12px;row-gap:8px}
   .moves{grid-row:1;margin:0}.pts{width:100%;padding:0 10px}
-  #stage{grid-column:2;grid-row:1/4}#powers{grid-column:1;grid-row:2;gap:10px}#tools{grid-column:1;grid-row:3;gap:12px}
+  #stage{grid-column:2;grid-row:1/5}#step{grid-column:1;grid-row:2;font-size:13px;min-height:38px}#powers{grid-column:1;grid-row:3;gap:10px}#tools{grid-column:1;grid-row:4;gap:12px}
   .boost{width:50px;height:50px;padding:2px;border-radius:15px}#tools .round{width:40px;height:40px}
-  h1 span{font-size:min(13vw,28vh,170px)}h1 small{font-size:min(2.6vw,24px)}#title{padding-block:7vh}
+  h1 span{font-size:min(13vw,21vh,170px)}h1 small{font-size:min(2.6vw,3.4vh,24px)}#title{padding-block:3.5vh 7vh}
   #toast{bottom:20px}
 }
 @media(min-aspect-ratio:13/10) and (max-height:430px){.power{width:44px;height:44px}#game{padding-block:8px;gap:6px}#hud{padding:8px 12px;row-gap:3px}.moves{width:82px;height:82px}.moves b{font-size:29px}}

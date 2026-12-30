@@ -17,6 +17,7 @@ import * as pwa from './pwa.js';
 import { earned } from './core/achievements.js';
 import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
+import { guide, serves } from './core/guide.js';
 import { save, persist, persistLocal, unlocked, absorb, onSave } from './save.js';
 import { unlockAudio, applyVolumes, setMusicWorld, setScene, setSoundForms, play } from './audio.js';
 
@@ -33,8 +34,7 @@ const gov = governor(save.quality + 0.09, navigator.deviceMemory <= 3 ? 0.8 : 1)
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
-for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', spirit: '3s', prism: 'prism', plant: 'plant', puddle: 'puddle', ember: 'ember', seal: 'seal1', springP: 'spring_plant', springW: 'spring_puddle', springE: 'spring_ember' })) icons[k] = r.icon(t);
-Object.assign(icons, { burn: r.icon('plant', '0_0'), shock: r.icon('puddle', '3_0'), steam: r.icon('ember', '1_0') });
+for (const [k, t] of Object.entries({ fire: '0_0', water: '1_0', earth: '2_0', air: '3_0', ice: 'ice1', stone: 'stone1', lava: 'lava2', fog: 'fog', rune: 'rune1', relic: 'relic', line: '0h', bomb: '1b', spirit: '3s', prism: 'prism' })) icons[k] = r.icon(t);
 // ícones das três formas de cada elemento
 const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
 let forms = [0, 0, 0, 0];
@@ -44,11 +44,8 @@ setForms(forms);
 for (const [k, n, f] of [['hammer', 'hammer'], ['wind', '3_0'], ['tide', '1_0', [0, 2, 0, 0]]]) { icons['t_' + k] = r.still(n, 176, f); document.querySelector(`[data-boost=${k}] img`).src = icons['t_' + k]; }
 const medals = [0, 1, 2, 3, 4].map((k) => r.still('medal' + k, 200));
 let marks = null;
-const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'puddle'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
-const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selos', plant: 'Plantas', burn: 'Plantas queimadas', shock: 'Poças em descarga', steam: 'Brasas em vapor' };
-// reações do tabuleiro vivo: [elemento, chão, nome]
-const REACT = { plant: ['earth', 'plant', 'A Terra deixa plantas'], burn: ['fire', 'plant', 'Incêndio'], shock: ['air', 'puddle', 'Descarga'], steam: ['water', 'ember', 'Vapor'], springP: ['springP', 'plant', 'A nascente espalha plantas'], springW: ['springW', 'puddle', 'A nascente verte água'], springE: ['springE', 'ember', 'A nascente cospe brasas'], seal: ['burn', 'seal', 'A reação quebra o selo'] };
-const recipe = (k) => { const [e, g, t] = REACT[k], arrow = k !== 'burn' && k !== 'shock' && k !== 'steam'; return `<div class="recipe"><img src="${icons[e]}" alt=""><i>${arrow ? '→' : '+'}</i><img src="${icons[g]}" alt="">${arrow ? '' : '<i>=</i>'}<b>${t}</b></div>`; };
+const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'ice1'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
+const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia' };
 const TOOL = { hammer: 'Martelo de Pedra', wind: 'Mão do Vento', tide: 'Maré' };
 const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
 const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
@@ -65,7 +62,7 @@ function show(name) {
   for (const s of ['title', 'map', 'game']) $('#' + s).hidden = s !== name;
   document.body.dataset.screen = name; setScene(name === 'game' ? 'game' : 'menu');
   if (name !== 'game') { view.detach(); board = null; }
-  if (name === 'map') buildMap(); if (name === 'title') { titleInfo(); pwa.update(); }
+  if (name === 'map') buildMap(); if (name === 'title') { backdrop(4, 0); titleInfo(); pwa.update(); }
 }
 function titleInfo() {
   const n = unlocked(), t = save.stars.reduce((a, b) => a + (b || 0), 0); $('#btn-install').hidden = !pwa.canInstall();
@@ -74,8 +71,10 @@ function titleInfo() {
 }
 function setWorld(w, instant) { // w: capítulo
   const { w: sc, mood } = WORLDS[w]; setMusicWorld(sc); document.body.style.setProperty('--w1', WCOL[sc][0]); document.body.style.setProperty('--w2', WCOL[sc][1]);
-  if (w === world && !instant) return;
-  world = w; const b = r.bg;
+  world = w; backdrop(sc, mood, instant);
+}
+function backdrop(sc, mood, instant) { // troca o cenário aos poucos; 4 é o santuário da abertura
+  const b = r.bg; if (!instant && (b.m > 0 ? b.b : b.a) === sc && (b.m > 0 ? b.nb : b.na) === mood) return;
   if (instant) { b.a = b.b = sc; b.na = b.nb = mood; b.m = 0; } else { if (b.m > 0.5) { b.a = b.b; b.na = b.nb; } b.b = sc; b.nb = mood; b.m = 0.001; }
 }
 
@@ -91,11 +90,9 @@ const HELP = [
   [['line'], 'Junte 4: varre a linha ou a coluna.'], [['bomb'], 'Junte em L ou T: explode ao redor.'], [['prism'], 'Junte 5 em linha: elimina um elemento inteiro.'],
   [['fire', 'ice'], 'O Fogo derrete duas camadas de gelo.'], [['earth', 'stone'], 'A Terra quebra duas camadas de pedra.'], [['water', 'lava'], 'A Água apaga a lava na hora.'], [['air', 'fog'], 'O Ar ao lado sopra a névoa.'],
 ];
-const HELP_LIVE = [...HELP.slice(0, 3), [['spirit'], 'Junte um quadrado de 4: nasce uma essência. Combinada, ela se solta e vai até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.'], [['fire', 'plant'], 'Incêndio: Fogo queima todas as plantas ligadas e deixa brasas.'], [['air', 'puddle'], 'Descarga: Ar eletrifica todas as poças de uma vez.'], [['water', 'ember'], 'Vapor: Água explode as brasas e tudo em volta.'], [['burn', 'steam'], 'Duas reações na mesma jogada: +1 jogada. Três ou mais: +2.']];
-const HELP_FOES = [...HELP.slice(3), [['ice', 'puddle'], 'Gelo quebrado vira poça.'], [['lava', 'ember'], 'Lava apagada vira brasa.']];
-const HELP_NEW = [[['springP', 'plant'], 'A nascente nunca seca: espalha o chão dela em volta.'], [['burn', 'seal'], 'O selo só quebra com incêndio, descarga ou vapor.']];
+const HELP_LIVE = [...HELP.slice(0, 3), [['spirit'], 'Junte um quadrado de 4: nasce uma essência. Combinada, ela se solta e vai até o que falta para vencer.'], [['fire'], 'Poder: destruir peças enche o medalhão do elemento. Cheio, toque nele e na casa que quer explodir.'], [['relic'], 'Peça radiante: combine antes que a contagem acabe e ganhe meio poder.']];
 function helpDialog(back) {
-  const at = screen === 'game' && !day ? level : unlocked(), list = [...HELP_LIVE, ...(at < PER_WORLD && !day ? [HELP[4]] : HELP_FOES), ...HELP_NEW.slice(0, day || at >= 64 ? 2 : at >= 32 ? 1 : 0)];
+  const at = screen === 'game' && !day ? level : unlocked(), list = [...HELP_LIVE, ...(at < PER_WORLD && !day ? [HELP[4]] : HELP.slice(3))];
   dialog(`<h2>Como jogar</h2><div class="help">${list.map(([i, t]) => `<div><span style="width:${i.length * 42}px">${i.map((k) => `<img src="${icons[k]}" alt="">`).join('')}</span>${t}</div>`).join('')}</div><p>Troque dois especiais entre si para uma fusão!</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: back });
 }
 function settings() {
@@ -134,7 +131,7 @@ function mailDialog() {
 const perf = { ms: 16.7, worst: 0, drops: 0 };
 function report() {
   const g = r.gl, e = g.getExtension('WEBGL_debug_renderer_info'), L = Object.entries(save.stats).sort((a, b) => a[0] - b[0]);
-  return [`Magics · relatório de teste ${dayKey()}`, `Tela ${innerWidth}x${innerHeight} (x${devicePixelRatio}) · ${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'GPU não informada'}`, `Navegador ${navigator.userAgent}`,
+  return [`Magics · relatório de teste ${dayKey()}`, `Tela ${innerWidth}x${innerHeight} de ${window.screen.width}x${window.screen.height}, fundo ${r.H} (x${devicePixelRatio}) · ${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'GPU não informada'}`, `Navegador ${navigator.userAgent}`,
     `Quadros por segundo: ${Math.round(1000 / perf.ms)} em média, ${perf.worst ? Math.round(1000 / perf.worst) : '-'} no pior trecho · qualidade ${Math.round(r.quality * 100)}% · efeitos leves ${save.light ? 'sim' : 'não'}`,
     `Fases vencidas: ${unlocked()} · sequência diária ${save.daily.streak}`, 'Fase: tentativas / vitórias / jogadas que sobraram', ...L.map(([k, [t, w, m]]) => `${+k + 1}: ${t} / ${w} / ${w ? (m / w).toFixed(1) : '-'}`)].join('\n');
 }
@@ -229,7 +226,7 @@ const helpOf = (n) => ((save.fails[n] || 0) >= 6 ? 5 : (save.fails[n] || 0) >= 3
 const boardOf = (n) => new Board({ ...LEVELS[n], moves: LEVELS[n].moves + helpOf(n) });
 function intro(n) {
   const lv = LEVELS[n], b = boardOf(n), more = helpOf(n), f = formsOf(n); setForms(f);
-  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${b.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${more ? `<div class="perks"><b>+${more} jogadas</b><span>Um reforço para você passar desta fase</span></div>` : ''}${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.learn ? recipe(lv.learn) : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
+  dialog(`<h2>Fase ${n + 1}</h2><p class="sub">Objetivo em ${b.moves} jogadas</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div><div class="forms">${f.map((k, e) => `<div><img src="${formIcons[k][e]}" alt=""><span>${FORMS[e][k]}</span></div>`).join('')}</div>${more ? `<div class="perks"><b>+${more} jogadas</b><span>Um reforço para você passar desta fase</span></div>` : ''}${save.streak ? `<div class="perks"><b>${save.streak} ${save.streak > 1 ? 'vitórias seguidas' : 'vitória'}!</b><span>Você começa com</span>${perks().map((k) => `<img src="${icons[PERK[k][0]]}" alt="${PERK[k][1]}">`).join('')}</div>` : ''}${lv.tip ? `<p>${lv.tip}</p>` : ''}
     <div class="row"><button class="btn alt" data-do="back">Voltar</button><button class="btn" data-do="go">Jogar!</button></div>`, {
     go: () => { close(); start(n, b); }, back: () => { close(); if (screen !== 'map') show('map'); },
   });
@@ -238,15 +235,15 @@ const stat = () => (save.stats[level] ??= [0, 0, 0]);
 function start(n, b, date = null) {
   day = date; tip = null; full = 0; lv = day ? dailyOf(day).lv : LEVELS[n]; moveLog = []; if (!day) b.gift(perks()); level = n; board = b; b.total = b.moves; if (!day) { stat()[0]++; persistLocal(); }
   const chapter = day ? dailyOf(day).chapter : chapterOf(n); $('#tools').classList.toggle('only', !!day);
-  busy = true; finishing = false; fast = false; tool = null; idle = 0; seen = new Set();
+  busy = true; finishing = false; fast = false; tool = null; idle = 0;
   setForms(formsOf(day ? dailyOf(day).index : n)); fx.warm(); show('game'); setWorld(chapter);
   $('#lvl').textContent = day ? 'Desafio do dia' : 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
-  $('#goals').innerHTML = board.goals.map((g) => `<div class="goal" data-k="${g.k}">${goalImg(g)}<b></b></div>`).join('');
+  $('#goals').innerHTML = board.goals.map((g) => `<button class="goal" data-k="${g.k}" aria-label="${NAME[g.k]}: ver onde">${goalImg(g)}<b></b></button>`).join(''); focus = null; stepKey = '';
   $('#powers').hidden = !board.power; document.querySelectorAll('.power').forEach((b, e) => { b.firstElementChild.src = formIcons[forms[e]][e]; b.style.setProperty('--c', PCOL[e]); });
   document.querySelectorAll('.score em').forEach((e, i) => { e.style.left = STAR_AT[i] + '%'; e.className = ''; });
   shown = { score: 0, goals: board.goals.map((g) => g.n), moves: board.moves }; $('#score').textContent = 0; $('#bar').style.width = 0;
   view.attach(board, TINT[WORLDS[chapter].w]); refit(); hud(); tools();
-  const me = board; view.wait(0.9).then(() => { if (board === me) busy = false; });
+  const me = board; view.wait(0.9).then(() => { if (board !== me) return; busy = false; });
 }
 let shown = {};
 // estrelas em posições fixas e barra interpolada entre elas
@@ -264,10 +261,29 @@ function hud() {
     shown.goals[i] = left;
     el.lastElementChild.textContent = left || '✓'; el.classList.toggle('ok', !left);
   });
-  charge();
+  charge(); nextStep();
   const s = lv.stars; $('#bar').style.width = barAt(board.score, s) + '%';
   document.querySelectorAll('.score em').forEach((e, i) => { if (board.score >= s[i] && !e.className) { e.className = 'on'; play('star', i); } });
 }
+// faixa acima do tabuleiro: o próximo passo do objetivo; tocar nela (ou no objetivo) acende as casas
+let focus = null, step = null, stepKey = '';
+function nextStep() {
+  const open = board.goals.filter((g) => board.goalLeft(g)); if (!open.some((g) => g.k === focus)) focus = open[0]?.k ?? null;
+  step = focus && guide(board, focus); $('#step').classList.toggle('off', !step);
+  document.querySelectorAll('.goal').forEach((e) => e.classList.toggle('focus', open.length > 1 && e.dataset.k === focus));
+  const key = step ? focus + step.text : ''; if (key === stepKey) return; stepKey = key; if (!step) return;
+  const pic = [step.el != null && icons[ELEMENTS[step.el]], step.on && icons[step.on === 'rune1' ? 'rune' : step.on]].filter(Boolean);
+  $('#step').innerHTML = pic.map((s) => `<img src="${s}" alt="">`).join('') + `<span>${step.text}</span>`;
+}
+function point() { // acende as casas; sem casas, mostra uma troca que ajuda
+  if (busy || !step) return; idle = 0; view.mark(step.cells, 3.2, step.el);
+  if (!step.cells.length) hintMove();
+}
+function hintMove() {
+  const m = board.possibleMoves().map((x) => [evaluate(board, x) + serves(board, x, step) * 1.5, x]).sort((p, q) => q[0] - p[0])[0]; if (m) view.hint = m[1].map((i) => board.cells[i].piece.id);
+}
+$('#goals').addEventListener('click', (e) => { const k = e.target.closest('.goal')?.dataset.k; if (!k || !board || !board.goals.some((g) => g.k === k && board.goalLeft(g))) return; focus = k; nextStep(); point(); });
+$('#step').addEventListener('click', point);
 // medalhões dos poderes: enchem com as peças destruídas e pulsam quando prontos
 let full = 0;
 const POWER = ['Poder do Fogo', 'Poder da Água', 'Poder da Terra', 'Poder do Ar'];
@@ -287,7 +303,7 @@ let tip = null;
 const teach = (k, e) => { if (!save.tips[k] && !tip) tip = [k, e]; };
 function showTip() {
   if (!tip) return; const [k, e = 0] = tip; tip = null; if (save.tips[k]) return; save.tips[k] = 1; persistLocal();
-  const T = { spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada, acerta fraquezas e acende reações.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
+  const T = { spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada e acerta fraquezas.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
   dialog(`<h2>${T[0]}</h2><img class="lesson" src="${T[1]}" alt=""><p>${T[2]}</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: close });
 }
 function tools() {
@@ -314,7 +330,6 @@ view.onStar = (what, el, x, y) => {
   for (let i = 0; i < 6; i++) fx.comet(x, y, q.left + q.width / 2, q.top + q.height / 2, i % 2 ? [1, 0.85, 0.45] : COLORS[el], i ? null : () => { play('collect'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 320); }, i * 0.05);
 };
 view.onImpact = (t) => { slow = Math.max(slow, t); if (save.buzz) os.buzz(true); }; // o golpe pesa por um instante
-view.onBonus = (n) => { shown.moves = board.moves; const b = $('#orb').getBoundingClientRect(); for (let i = 0; i < n * 3; i++) fx.comet(r.W / 2, view.py(board.h / 2), b.left + b.width / 2, b.top + b.height / 2, COLORS[i % 4], i ? null : () => { hud(); play('relic'); }, i * 0.05); banner(`Reação em cadeia: +${n}`, PCOL[5], true); };
 view.onBanner = (t) => banner(t);
 view.onGoal = hud;
 // a energia do que foi coletado voa até o objetivo correspondente
@@ -323,9 +338,6 @@ view.onCollect = (k, x, y, c) => {
   const b = el.querySelector('img').getBoundingClientRect();
   fx.comet(x, y, b.left + b.width / 2, b.top + b.height / 2, c, () => { play('collect'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
 };
-// o nome de cada reação aparece só na primeira vez em cada fase
-let seen = new Set();
-view.onReaction = (k) => { slow = Math.max(slow, 0.18); if (!seen.has(k)) { seen.add(k); banner(REACT[k][2] + '!', { burn: PCOL[0], shock: PCOL[3], steam: PCOL[1] }[k], true); } };
 let slow = 0; // câmera lenta (s) no instante da fusão
 view.onSpendMove = () => { shown.moves = Math.max(0, shown.moves - 1); hud(); };
 view.onPopup = (x, y, pts, el) => { const d = document.createElement('div'); d.className = 'pop'; d.textContent = pts; d.style.cssText = `left:${x}px;top:${y}px;--c:${PCOL[el]}`; $('#pops').append(d); setTimeout(() => d.remove(), 950); };
@@ -409,7 +421,7 @@ function spend(k) { save.boosters[k]--; persist(); document.querySelectorAll('.b
 // casa tocada: usa o martelo ou recusa o que não se move; true = nada mais a fazer
 function press(i) {
   if (tool?.[0] === 'p') { const el = +tool[1]; tool = null; tools(); $('#toast').classList.remove('on'); if (!board.canCast(i, el)) return true; if (day) moveLog.push([i, -1 - el]); banner(FURY[el], PCOL[el], true); turn(board.cast(i, el)); return true; }
-  if (tool === 'hammer') { if (board.cells[i].piece?.type === 5 || board.cells[i].source) { toast(board.cells[i].source ? 'A nascente não pode ser quebrada.' : 'A relíquia não pode ser quebrada.'); return true; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return true; }
+  if (tool === 'hammer') { if (board.cells[i].piece?.type === 5) { toast('A relíquia não pode ser quebrada.'); return true; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return true; }
   if (!board.movable(i)) { if (board.cells[i].fog || board.cells[i].blocker) { view.cells[i].hit = 0.7; play('bad'); } return true; }
   return false;
 }
@@ -490,21 +502,25 @@ function gamepads(now) {
 }
 
 // ---------------------------------------------------------------- laço principal
-function refit() { r.resize(); if (screen === 'game' && board) view.layout(stage.getBoundingClientRect()); }
+// iPhone instalado: a janela nasce sem a altura da barra de status e sobra uma faixa vazia embaixo
+function fill() {
+  const H = window.screen.height, gap = H - innerHeight, on = navigator.standalone === true && innerHeight > innerWidth && gap > 0 && gap < 80;
+  document.documentElement.classList.toggle('full', on); if (on) document.documentElement.style.setProperty('--full', H + 'px');
+}
+function refit() { fill(); r.resize(); if (screen === 'game' && board) view.layout(stage.getBoundingClientRect()); }
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { refit(); if (screen === 'map') buildMap(); }, 80); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // abertura: os quatro elementos em órbita do cristal, cada um soltando a própria matéria
 function drawTitle(S, t) {
-  const wide = r.W > r.H, cx = r.W / 2, cy = r.H * 0.5, R = Math.min(r.W * 0.36, r.H * 0.24, 260), sz = Math.min(wide ? r.H * 0.34 : r.W * 0.36, 220);
-  // em pé: órbita em volta do cristal; deitado: dois de cada lado do título
-  const o = [0, 1, 2, 3].map((e) => { const a = t * 0.4 + (e * Math.PI) / 2, bob = Math.sin(t * 1.3 + e * 2) * 5; return wide ? { e, x: cx + [-0.39, -0.26, 0.26, 0.39][e] * r.W, y: r.H * [0.42, 0.7, 0.7, 0.42][e] + bob, z: 0.5 } : { e, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R * 0.4 + bob, z: Math.sin(a) }; }).sort((a, b) => a.z - b.z);
-  const sp = (k, x, y, s, l) => S.add(x, y, s, s, r.big[k], l, l, l, 1), orb = () => sp(0, cx, cy + Math.sin(t * 1.4) * 6, sz * 1.25, 1);
-  let mid = false;
+  const wide = r.W > r.H, cx = r.W / 2, cy = r.H * 0.5, R = Math.min(r.W * 0.365, r.H * 0.164), sz = Math.min(wide ? r.H * 0.34 : r.W * 0.36, 220);
+  // em pé: percorrem o aro de ouro do portal, sem cobrir o cristal; deitado: dois de cada lado do título
+  const o = [0, 1, 2, 3].map((e) => { const a = t * 0.16 + (e + 0.5) * Math.PI / 2, bob = Math.sin(t * 1.3 + e * 2) * 5; return wide ? { e, x: cx + [-0.39, -0.26, 0.26, 0.39][e] * r.W, y: r.H * [0.42, 0.7, 0.7, 0.42][e] + bob, z: 0.5 } : { e, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R + bob * 0.5, z: 0 }; }).sort((a, b) => a.z - b.z);
+  const sp = (k, x, y, s, l) => S.add(x, y, s, s, r.big[k], l, l, l, 1), orb = () => sp(0, cx, cy + Math.sin(t * 1.4) * 6, sz * 1.12, 1);
+  orb();
   for (const p of o) {
-    if (!mid && !wide && p.z > 0) { orb(); mid = true; }
-    sp(p.e + 1, p.x, p.y, sz * (0.84 + 0.22 * p.z), 0.86 + 0.14 * p.z);
-    if (Math.random() < 0.07) fx.pop(p.e, p.x, p.y, sz * 0.3, 0.12);
+    sp(p.e + 1, p.x, p.y, sz * (0.72 + 0.2 * p.z), 0.84 + 0.16 * p.z);
+    if (Math.random() < 0.2) fx.emit({ x: p.x + (Math.random() - 0.5) * sz * 0.4, y: p.y + (Math.random() - 0.3) * sz * 0.4, vx: (Math.random() - 0.5) * 14, vy: -12 - Math.random() * 22, k: 14, c: COLORS[p.e], s0: 3 + Math.random() * 3, s1: 0, life: 1 + Math.random(), glow: true, drag: 0.3, swirl: Math.random() - 0.5 }); // rastro de luz
   }
 }
 
@@ -528,11 +544,11 @@ function frame(now) {
   const paused = screen === 'game' && !$('#veil').hidden && !finishing && busy;
   if (!paused) view.update(dt);
   const b = r.bg; if (b.m > 0) { b.m += dt * 1.4; if (b.m >= 1) { b.a = b.b; b.na = b.nb; b.m = 0; } }
-  if (screen === 'title') { b.scroll += dt * 0.03; titleT += dt; if (titleT > 9) { titleT = 0; setWorld((world + 1) % WORLDS.length); setForms(formsOf(++titleSet % SET_COUNT)); } }
-  fx.ambient(WORLDS[world].w, dt, r.W, r.H); fx.update(dt);
+  if (screen === 'title') { titleT += dt; if (titleT > 9) { titleT = 0; setForms(formsOf(++titleSet % SET_COUNT)); } }
+  fx.ambient(screen === 'title' ? 4 : WORLDS[world].w, dt, r.W, r.H); fx.update(dt);
   if (board && !busy && $('#veil').hidden) {
     idle += dt;
-    if (idle > 6 && !view.hint && !tool) { const m = board.possibleMoves().map((x) => [evaluate(board, x), x]).sort((p, q) => q[0] - p[0])[0]; if (m) view.hint = m[1].map((i) => board.cells[i].piece.id); }
+    if (idle > 5 && !view.hint && !tool) { hintMove(); if (step?.on) view.mark(step.cells, 3.2, step.el); }
   }
   if (board) { const s = $('#score'), v = shown.score + Math.ceil((board.score - shown.score) * 0.18); if (v !== shown.score) { shown.score = v; s.textContent = v.toLocaleString('pt-BR'); } }
   const cur = $('#cursor'), on = board && view.cursor >= 0 && $('#veil').hidden; if (cur.hidden === !!on) cur.hidden = !on;
@@ -542,10 +558,10 @@ function frame(now) {
   r.showBig = screen === 'title';
   r.render(dt, (S, A, G, flush) => { if (r.showBig) { drawTitle(S, r.time); flush('big'); } view.draw(S); fx.draw(A, G); });
 }
-document.body.dataset.screen = 'title'; titleInfo(); lighten(); setWorld(0, true);
+document.body.dataset.screen = 'title'; titleInfo(); lighten(); setWorld(0, true); backdrop(4, 0, true);
 cloud.begin(() => { if (screen !== 'game') show(screen); }); // sincroniza se a nuvem estiver configurada
 // começa com o cenário já na tela (ou segue sem ele se a rede demorar); os outros vêm em seguida
-Promise.race([r.plate(0).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(0).ready.then(() => [1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
+Promise.race([r.plate(4).ready, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { requestAnimationFrame(frame); r.plate(4).ready.then(() => [0, 1, 2, 3].reduce((p, w) => p.then(() => r.plate(w).ready), Promise.resolve())); });
 
 os.begin({ back: () => command('back'), restore: (s) => { if (absorb(s) && screen !== 'game') show(screen); } });
 pwa.begin({ changed: titleInfo, ready: () => { if (screen === 'title' && $('#veil').hidden) pwa.update(); }, back: () => command('back') || screen !== 'title' });

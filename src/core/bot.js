@@ -17,7 +17,7 @@ function worth(b, act) {
   let v = 0;
   for (const ph of it) {
     if (ph.k !== 'blast') continue;
-    v += ph.clears.length * 0.01 + ph.damage.reduce((s, d) => s + (d.kind === 'spring' ? 0.03 : 0.12), 0) + ph.runes.length * 0.15 + ph.created.length * 0.15 + (ph.star ? 0.4 : 0) + ph.reactions.reduce((s, r) => s + r.cells.length * 0.05, 0);
+    v += ph.clears.length * 0.01 + ph.damage.reduce((s) => s + 0.12, 0) + ph.runes.length * 0.15 + ph.created.length * 0.15 + (ph.star ? 0.4 : 0);
     for (const cl of ph.clears) {
       const [x, y] = c.xy(cl.i);
       for (let k = 0; k < y; k++) if (c.cells[k * c.w + x].piece?.type === RELIC) v += 0.15;

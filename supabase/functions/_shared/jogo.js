@@ -10,35 +10,6 @@ var WEAKNESS = {
 	stone: 2,
 	fog: 3
 };
-var GROUND = {
-	[0]: "ember",
-	[1]: "puddle",
-	[2]: "plant"
-};
-var REACTION = {
-	plant: {
-		el: 0,
-		kind: "burn"
-	},
-	puddle: {
-		el: 3,
-		kind: "shock"
-	},
-	ember: {
-		el: 1,
-		kind: "steam"
-	}
-};
-var TRACE = {
-	ice: "puddle",
-	lava: "ember"
-};
-var EMBER_TURNS = 4;
-var SPRING = {
-	P: "plant",
-	W: "puddle",
-	E: "ember"
-}, SPRING_TURNS = 2;
 var STAR_EVERY = 4, STAR_TURNS = 4, STAR_GIFT = Math.ceil(22.5);
 var FLIGHT = .55;
 var LINE_STEP = .035;
@@ -51,11 +22,6 @@ function mulberry(seed) {
 		return ((t ^ t >>> 14) >>> 0) / 4294967296;
 	};
 }
-var SOIL = {
-	p: "plant",
-	w: "puddle",
-	e: "ember"
-};
 var nextId = 1;
 var dist = (x, y) => Math.sqrt(x * x + y * y);
 var isElement = (p) => !!p && p.type <= 3;
@@ -77,15 +43,8 @@ var Board = class {
 			lava: 0,
 			fog: 0,
 			rune: 0,
-			relic: 0,
-			seal: 0,
-			plant: 0,
-			burn: 0,
-			shock: 0,
-			steam: 0
+			relic: 0
 		};
-		this.living = !!level.living;
-		this.reacts = 0;
 		this.power = level.power ? [
 			0,
 			0,
@@ -103,9 +62,7 @@ var Board = class {
 				blocker: null,
 				hp: 0,
 				fog: false,
-				rune: 0,
-				ground: null,
-				life: 0
+				rune: 0
 			};
 			if (ch === "#") c.void = true;
 			else if ("123".includes(ch)) {
@@ -116,14 +73,6 @@ var Board = class {
 				c.blocker = "stone";
 				c.hp = "abc".indexOf(ch) + 1;
 				initial.stone++;
-			} else if (ch in SPRING) {
-				c.blocker = "spring";
-				c.hp = 1;
-				c.source = SPRING[ch];
-			} else if (ch === "s" || ch === "S") {
-				c.blocker = "seal";
-				c.hp = ch === "s" ? 1 : 2;
-				initial.seal++;
 			} else if (ch === "l") {
 				c.blocker = "lava";
 				c.hp = 2;
@@ -136,10 +85,6 @@ var Board = class {
 				if (ch === "r" || ch === "F") c.rune = 1;
 				if (ch === "R") c.rune = 2;
 				if (c.rune) initial.rune++;
-				if (ch in SOIL) {
-					c.ground = SOIL[ch];
-					c.life = 1e400;
-				}
 				if (ch === "o") {
 					c.piece = this.make(5);
 					initial.relic++;
@@ -324,12 +269,8 @@ var Board = class {
 			runes: [],
 			converts: [],
 			created: [],
-			popups: [],
-			ground: [],
-			reactions: []
+			popups: []
 		};
-		const sow = this.living && this.sow;
-		this.sow = false;
 		const queue = [];
 		const hurt = /* @__PURE__ */ new Set();
 		const shielded = /* @__PURE__ */ new Set();
@@ -365,28 +306,12 @@ var Board = class {
 			if (hurt.has(key)) return;
 			hurt.add(key);
 			const c = this.cells[i], kind = c.blocker;
-			if (kind === "spring") {
-				const free = this.around(i).filter((n) => this.bare(n) && !settled.has(n));
-				if (free.length) {
-					setGround(free[Math.floor(this.rng() * free.length)], c.source, t + .12);
-					ev.damage.push({
-						i,
-						kind,
-						hp: 1,
-						t,
-						el
-					});
-				}
-				return;
-			}
-			if (kind === "seal" && src[0] !== "r" && src !== "hammer") return;
 			c.hp = Math.max(0, c.hp - (WEAKNESS[kind] === el ? 2 : 1));
 			if (kind === "lava") this.lavaHit = true;
 			if (!c.hp) {
 				c.blocker = null;
 				this.count[kind]++;
 				shielded.add(i);
-				if (this.living && TRACE[kind]) setGround(i, TRACE[kind], t + .12);
 			}
 			this.score += 100;
 			ev.damage.push({
@@ -397,55 +322,6 @@ var Board = class {
 				el,
 				weak: WEAKNESS[kind] === el
 			});
-		};
-		const settled = /* @__PURE__ */ new Set();
-		const setGround = (i, to, t) => {
-			const c = this.cells[i];
-			settled.add(i);
-			c.ground = to;
-			c.life = to === "ember" ? EMBER_TURNS : 0;
-			if (to === "plant") this.count.plant++;
-			ev.ground.push({
-				i,
-				to,
-				t
-			});
-		};
-		const react = (i, t) => {
-			const kind = this.cells[i].ground, { el, kind: name } = REACTION[kind], src = "r" + i + "@" + t;
-			const cells = this.patch(i, kind === "puddle").map((q) => ({
-				i: q.i,
-				t: t + .12 + q.d * .07
-			}));
-			ev.reactions.push({
-				kind: name,
-				el,
-				at: i,
-				t,
-				cells
-			});
-			this.reacts++;
-			this.count[name] += cells.length;
-			this.score += 60 * cells.length;
-			for (const q of cells) {
-				setGround(q.i, name === "burn" ? "ember" : null, q.t);
-				push(q.i, q.t, el, src);
-				const [x, y] = this.xy(q.i);
-				if (name === "steam") for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) push(this.idx(x + dx, y + dy), q.t + .06, el, src);
-				else for (const n of this.neighbors(q.i)) if (this.cells[n].blocker) push(n, q.t + .06, el, src);
-			}
-		};
-		const spread = (i, t, max) => {
-			const kind = this.cells[i].ground, free = this.neighbors(i).filter((n) => this.bare(n));
-			for (const n of free.slice(0, max)) setGround(n, kind, t + .12);
-		};
-		const touch = (i, t, el, own) => {
-			if (settled.has(i)) return;
-			const g = this.cells[i].ground;
-			if (g && REACTION[g].el === el) react(i, t);
-			else if (g === "plant" && (el === 1 || el === 3) && own) spread(i, t, 2);
-			else if (g === "ember" && el === 3 && own) spread(i, t, 2);
-			else if (own && (sow || cast) && GROUND[el] && GROUND[el] !== g) setGround(i, GROUND[el], t + .1);
 		};
 		const remove = (i, t, el, src) => {
 			const c = this.cells[i], p = c.piece;
@@ -481,7 +357,6 @@ var Board = class {
 					t
 				});
 			}
-			if (this.living) touch(i, t, el, src?.[0] === "g" || src?.[0] === "c");
 			return p;
 		};
 		const line = (i, dir, t, el) => {
@@ -560,7 +435,7 @@ var Board = class {
 			});
 		};
 		const land = (q) => {
-			const i = this.target(q.el, aimed, settled);
+			const i = this.target(q.el, aimed);
 			if (i < 0) return false;
 			aimed.add(i);
 			[q.fly.tx, q.fly.ty] = this.xy(i);
@@ -720,18 +595,15 @@ var Board = class {
 		this.lastSwap = null;
 		return ev;
 	}
-	target(el, taken, settled) {
+	target(el, taken) {
 		const need = new Set(this.goals.filter((g) => this.goalLeft(g) > 0).map((g) => g.k));
 		let best = -1, top = -1;
 		this.cells.forEach((c, i) => {
-			if (c.void || c.source || taken.has(i) || c.piece?.type === 5 || !c.blocker && !c.piece) return;
-			if (c.blocker === "seal") return;
-			const kind = c.blocker ?? (c.fog ? "fog" : null), r = !kind && this.living && c.ground && !settled.has(i) && REACTION[c.ground].el === el ? REACTION[c.ground].kind : null;
+			if (c.void || taken.has(i) || c.piece?.type === 5 || !c.blocker && !c.piece) return;
+			const kind = c.blocker ?? (c.fog ? "fog" : null);
 			let v = this.rng();
 			if (kind) v += (need.has(kind) ? 10 : 3) + (WEAKNESS[kind] === el ? 1 : 0);
 			if (!kind && c.rune) v += need.has("rune") ? 10 : 0;
-			if (r) v += need.has(r) ? 11 : 2;
-			if (r && need.has("seal") && this.neighbors(i).some((n) => this.cells[n].blocker === "seal")) v += 12;
 			if (!kind && c.piece.type <= 3 && need.has(ELEMENTS[c.piece.type])) v += 4;
 			if (need.has("relic")) {
 				const [x, y] = this.xy(i);
@@ -746,83 +618,6 @@ var Board = class {
 			}
 		});
 		return best;
-	}
-	around(i) {
-		const [x, y] = this.xy(i), out = [];
-		for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-			const n = this.idx(x + a, y + b);
-			if (n >= 0 && n !== i) out.push(n);
-		}
-		return out;
-	}
-	bare(i) {
-		const c = this.cells[i];
-		return !c.void && !c.blocker && !c.ground;
-	}
-	patch(i, all = false) {
-		const kind = this.cells[i].ground, seen = /* @__PURE__ */ new Map([[i, 0]]), q = [i];
-		while (q.length) {
-			const a = q.shift();
-			for (const n of this.neighbors(a)) if (!seen.has(n) && this.cells[n].ground === kind) {
-				seen.set(n, seen.get(a) + 1);
-				q.push(n);
-			}
-		}
-		if (all) {
-			const [x, y] = this.xy(i);
-			this.cells.forEach((c, j) => {
-				if (c.ground === kind && !seen.has(j)) {
-					const [a, b] = this.xy(j);
-					seen.set(j, Math.abs(a - x) + Math.abs(b - y));
-				}
-			});
-		}
-		return [...seen].map(([j, d]) => ({
-			i: j,
-			d
-		}));
-	}
-	live() {
-		const changes = [], plants = [];
-		this.cells.forEach((c, i) => {
-			if (c.source && ++c.life >= SPRING_TURNS) {
-				c.life = 0;
-				const free = this.around(i).filter((n) => this.bare(n));
-				if (free.length) {
-					const n = free[Math.floor(this.rng() * free.length)], q = this.cells[n];
-					q.ground = c.source;
-					q.life = 5;
-					if (c.source === "plant") this.count.plant++;
-					changes.push({
-						i: n,
-						to: c.source,
-						t: 0
-					});
-				}
-			}
-			if (c.ground === "ember" && --c.life <= 0) {
-				c.ground = null;
-				changes.push({
-					i,
-					to: null,
-					t: 0
-				});
-			}
-			if (c.ground === "plant") {
-				for (const n of this.neighbors(i)) if (this.bare(n)) plants.push(n);
-			}
-		});
-		if (plants.length) {
-			const n = plants[Math.floor(this.rng() * plants.length)];
-			this.cells[n].ground = "plant";
-			this.count.plant++;
-			changes.push({
-				i: n,
-				to: "plant",
-				t: 0
-			});
-		}
-		return changes;
 	}
 	settle() {
 		const paths = /* @__PURE__ */ new Map();
@@ -964,14 +759,12 @@ var Board = class {
 		if (!free) this.moves--;
 		this.chain = 0;
 		this.lavaHit = false;
-		this.reacts = 0;
 		yield {
 			k: "swap",
 			a,
 			b,
 			ok: true
 		};
-		this.sow = true;
 		this.lastSwap = [b, a];
 		this.lastDir = Math.abs(a - b) === 1 ? "h" : "v";
 		if (combo) {
@@ -985,7 +778,7 @@ var Board = class {
 	}
 	*smash(i) {
 		const c = this.cells[i];
-		if (c.void || c.source || c.piece?.type === 5) return false;
+		if (c.void || c.piece?.type === 5) return false;
 		this.chain = 0;
 		if (c.blocker) c.hp = 1;
 		yield this.blast({ seeds: [[
@@ -1008,7 +801,6 @@ var Board = class {
 		if (!this.canCast(i, el)) return false;
 		this.power[el] = 0;
 		this.chain = 0;
-		this.reacts = 0;
 		yield this.blast({ cast: [i, el] });
 		this.chain++;
 		yield* this.fall();
@@ -1049,22 +841,6 @@ var Board = class {
 	}
 	*endTurn(free) {
 		if (this.won()) return;
-		if (!free && this.reacts > 1) {
-			const n = Math.min(this.reacts - 1, 2);
-			this.moves += n;
-			yield {
-				k: "bonus",
-				n
-			};
-		}
-		if (!free && this.living) {
-			const changes = this.live();
-			if (changes.length) yield {
-				k: "ground",
-				changes
-			};
-			if (this.won()) return;
-		}
 		if (!free && !this.lavaHit) {
 			const opts = [];
 			this.cells.forEach((c, i) => {
@@ -1077,7 +853,6 @@ var Board = class {
 				c.piece = null;
 				c.blocker = "lava";
 				c.hp = 2;
-				c.ground = null;
 				yield {
 					k: "lava",
 					from,
@@ -1179,819 +954,874 @@ var D = (moves, goals, stars, map) => ({
 	goals,
 	stars,
 	map: map.split(" "),
-	living: true,
 	power: true,
 	radiant: true
 });
 var DAILY = [
-	D(18, [["burn", 45], ["earth", 40]], [
+	D(18, [
+		["stone"],
+		["fire", 45],
+		["earth", 40]
+	], [
+		4500,
+		10500,
+		15500
+	], "##....## ........ ...aa... ...aa... ...aa... ...aa... ...aa... ##.aa.##"),
+	D(15, [
+		["ice"],
+		["air", 25],
+		["water", 35]
+	], [
+		4e3,
+		8500,
+		13e3
+	], "##....## #......# ........ ........ .11..11. .11..11. #......# ##....##"),
+	D(17, [["relic"], ["fog"]], [
+		4500,
 		9500,
-		21e3,
-		3e4
-	], "##....## ........ ...pp... ...pp... ...pp... ...pp... ...pp... ##.pp.##"),
-	D(18, [["shock", 25], ["water", 35]], [
-		8e3,
-		17500,
-		27500
-	], "##....## #......# ........ ........ .ww..ww. .ww..ww. #......# ##....##"),
-	D(13, [["relic"], ["fog"]], [
+		13e3
+	], ".o....o. ........ ........ ...##... .ff##ff. .ff..ff. ........ ........"),
+	D(17, [["rune"], ["water", 45]], [
+		5500,
+		12e3,
+		16500
+	], "........ ........ ........ ........ ........ RR....RR #R....R# #R....R#"),
+	D(23, [["lava"], ["fire", 45]], [
+		4500,
+		10500,
+		14500
+	], "........ ........ ...ll... ..l##l.. ...##... ........ ........ ........"),
+	D(16, [["stone"], ["fire", 40]], [
+		4e3,
+		9e3,
+		14e3
+	], "........ ........ .b....b. #b....b# #b....b# ........ ........ ........"),
+	D(17, [
+		["relic"],
+		["stone"],
+		["fire", 40]
+	], [
+		5e3,
+		11e3,
+		15500
+	], ".o.##.o. ...##... ...aa... ..aaaa.. ........ ........ ........ ........"),
+	D(15, [["rune"], ["fire", 45]], [
 		5e3,
 		11500,
-		16e3
-	], ".o....o. ........ ........ ...##... .ff##ff. .ff..ff. ........ ........"),
-	D(16, [["rune"], ["steam", 55]], [
-		1e4,
-		22e3,
-		3e4
-	], "........ ........ ........ .eeeeee. ........ RReeeeRR #R....R# #R....R#"),
-	D(17, [["lava"], ["fire", 65]], [
-		7500,
-		16500,
-		21500
-	], "........ ........ ...ll... ..l##l.. ...##... ........ ........ ........"),
-	D(17, [["seal"], ["burn", 40]], [
-		9500,
-		21e3,
-		31e3
-	], "........ ........ .S....S. #SppppS# #S....S# .pppppp. ........ ........"),
-	D(16, [
-		["relic"],
-		["seal"],
-		["burn", 40]
-	], [
-		9500,
-		21500,
-		3e4
-	], ".o.##.o. ...##... ...ss... ..ssss.. ........ pp....pp pp....pp pp....pp"),
-	D(16, [["rune"], ["burn", 45]], [
-		11e3,
-		24e3,
-		35500
-	], "........ ........ ...rr... ..prrp.. .pprrpp. pp.rr.pp p..rr..p ...rr..."),
-	D(16, [["ice"], ["shock", 30]], [
-		8500,
-		18500,
-		29500
-	], "#......# #......# 2......2 2......2 2ww..ww2 2ww..ww2 #......# #......#"),
-	D(15, [["relic"], ["stone"]], [
-		7e3,
-		16e3,
-		21e3
-	], ".o.##.o. ...oo... ...bb... ..bbbb.. .bb..bb. ........ ........ ...##..."),
-	D(15, [["stone"], ["steam", 60]], [
-		8e3,
-		18e3,
-		25e3
-	], "...##... ...##... .eebbee. E..bb..E ...bb... .eebbee. ........ ........"),
-	D(16, [
-		["fog"],
-		["stone"],
-		["air", 70]
-	], [
-		8500,
-		19e3,
-		26500
-	], "........ ........ bf....fb bf....fb bf....fb bf....fb #f....f# #f....f#"),
-	D(23, [["seal"], ["shock", 30]], [
-		10500,
-		23e3,
-		33500
-	], "........ ........ .w.SS.w. .wSSSSw. .w....w. ........ #......# #wwwwww#"),
-	D(16, [
-		["ice"],
-		["rune"],
-		["shock", 30]
-	], [
-		8500,
-		19e3,
-		26500
-	], "...##... ........ ww.11.ww wwR11Rww .RR11RR. RR.11.RR R..11..R ...##..."),
-	D(14, [["stone"], ["burn", 45]], [
-		7e3,
-		15500,
-		22e3
-	], "........ ........ ...##... ..pbbp.. .ppbbpp. P.p##p.P ...bb... ...bb..."),
-	D(17, [["rune"], ["shock", 50]], [
-		8e3,
-		17500,
-		25e3
-	], "........ ........ r..##..r r.wwww.r rww..wwr rwW##Wwr r......r r......r"),
-	D(14, [["relic"], ["ice"]], [
-		7e3,
-		16e3,
-		22e3
-	], "##.oo.## .o....o. ...22... ..2222.. .22..22. 2......2 ........ ##....##"),
-	D(14, [["ice"], ["steam", 45]], [
-		7500,
-		17e3,
-		23e3
-	], "...##... ...##... 11eeee11 11eeee11 ..eeee.. ........ ........ ........"),
-	D(12, [["lava"], ["rune"]], [
-		7500,
-		17e3,
-		23e3
-	], "........ ........ ll....ll rr....rr ........ RR....RR RR....RR R......R"),
-	D(15, [["seal"], ["steam", 60]], [
-		8e3,
-		18e3,
-		24500
-	], "##....## #......# eessssee eessssee E.s..s.E ........ #......# ##....##"),
-	D(15, [
-		["stone"],
-		["fog"],
-		["steam", 45]
-	], [
-		8500,
-		19e3,
-		28e3
-	], "........ ........ ........ #aaaaaa# #eeeeee# fae..eaf ff....ff ff....ff"),
-	D(16, [["burn", 45], ["earth", 40]], [
-		11500,
-		26e3,
-		38500
-	], "........ ........ ........ ........ pppppppp ........ ........ ........"),
-	D(14, [["shock", 25], ["water", 30]], [
+		15500
+	], "........ ........ ...rr... ...rr... ...rr... ...rr... ...rr... ...rr..."),
+	D(15, [["ice"], ["air", 30]], [
+		4e3,
+		9e3,
+		12500
+	], "#......# #......# 2......2 2......2 2......2 2......2 #......# #......#"),
+	D(21, [["relic"], ["stone"]], [
 		6e3,
 		13e3,
-		21500
-	], "........ ........ ...ww... #.wwww.# #ww..ww# w......w ........ ........"),
-	D(12, [["relic"], ["fog"]], [
-		5500,
-		12500,
-		19e3
-	], ".o....o. ........ ...ff... #.ffff.# #ff..ff# f......f ........ ........"),
-	D(15, [["rune"], ["steam", 55]], [
-		9500,
-		21e3,
-		28e3
-	], "........ ........ R..ee..R R.eeee.R ReeeeeeR R......R #......# #RRRRRR#"),
-	D(14, [["lava"], ["fire", 70]], [
-		7500,
-		17e3,
-		23500
-	], "##....## #......# l......l l......l l......l ........ #......# ##....##"),
-	D(13, [["seal"], ["burn", 30]], [
-		6e3,
-		13500,
-		2e4
-	], "#......# #......# ...ss... ...ss... ...ss... ...ss... #pppppp# #pppppp#"),
-	D(19, [
-		["relic"],
-		["seal"],
-		["burn", 45]
+		17500
+	], ".o.##.o. ...oo... ...bb... ..bbbb.. .bb..bb. ........ ........ ...##..."),
+	D(20, [["stone"], ["water", 45]], [
+		5e3,
+		11e3,
+		15500
+	], "...##... ...##... ...bb... ...bb... ...bb... ...bb... ........ ........"),
+	D(20, [
+		["fog"],
+		["stone"],
+		["air", 45]
 	], [
-		1e4,
-		22500,
-		30500
-	], ".o.##.o. ...oo... .p....p. .ssssss. .p....p. .s....s. .p....p. .p.##.p."),
-	D(15, [["rune"], ["burn", 40]], [
-		10500,
-		23500,
-		31e3
-	], "........ ........ ..RRRR.. ..RRRR.. .pRRRRp. ppRRRRpp #p....p# #p....p#"),
-	D(17, [["ice"], ["shock", 35]], [
-		9e3,
-		19500,
-		28500
-	], "##....## ........ .w....w. .w....w. .w....w. .w....w. 11111111 ##1111##"),
-	D(12, [["relic"], ["stone"]], [
 		6e3,
 		13e3,
 		18e3
+	], "........ ........ bf....fb bf....fb bf....fb bf....fb #f....f# #f....f#"),
+	D(14, [["stone"], ["air", 30]], [
+		3500,
+		8e3,
+		12e3
+	], "........ ........ ...bb... ..bbbb.. ........ ........ #......# #......#"),
+	D(17, [
+		["ice"],
+		["rune"],
+		["air", 30]
+	], [
+		5e3,
+		11e3,
+		16500
+	], "...##... ........ ...11... ..R11R.. .RR11RR. RR.11.RR R..11..R ...##..."),
+	D(25, [["stone"], ["fire", 45]], [
+		5e3,
+		11e3,
+		14500
+	], "........ ........ ...##... ...bb... ...bb... ...##... ...bb... ...bb..."),
+	D(22, [["rune"], ["air", 45]], [
+		4500,
+		1e4,
+		14e3
+	], "........ ........ r..##..r r......r r......r r..##..r r......r r......r"),
+	D(23, [["relic"], ["ice"]], [
+		6500,
+		14500,
+		20500
+	], "##.oo.## .o....o. ...22... ..2222.. .22..22. 2......2 ........ ##....##"),
+	D(18, [["ice"], ["water", 45]], [
+		4500,
+		1e4,
+		14500
+	], "...##... ...##... 11....11 11....11 ........ ........ ........ ........"),
+	D(21, [["lava"], ["rune"]], [
+		7e3,
+		15e3,
+		2e4
+	], "........ ........ ll....ll rr....rr ........ RR....RR RR....RR R......R"),
+	D(19, [["stone"], ["water", 45]], [
+		4500,
+		10500,
+		14500
+	], "##....## #......# ..aaaa.. ..aaaa.. ..a..a.. ........ #......# ##....##"),
+	D(19, [
+		["stone"],
+		["fog"],
+		["water", 45]
+	], [
+		5500,
+		12e3,
+		17e3
+	], "........ ........ ........ #aaaaaa# #......# fa....af ff....ff ff....ff"),
+	D(16, [
+		["stone"],
+		["fire", 45],
+		["earth", 40]
+	], [
+		5e3,
+		11500,
+		16500
+	], "........ ........ ........ ........ aaaaaaaa ........ ........ ........"),
+	D(14, [
+		["ice"],
+		["air", 25],
+		["water", 30]
+	], [
+		3500,
+		8e3,
+		12500
+	], "........ ........ ...11... #.1111.# #11..11# 1......1 ........ ........"),
+	D(16, [["relic"], ["fog"]], [
+		5e3,
+		11e3,
+		15500
+	], ".o....o. ........ ...ff... #.ffff.# #ff..ff# f......f ........ ........"),
+	D(20, [["rune"], ["water", 45]], [
+		6e3,
+		13500,
+		19500
+	], "........ ........ R......R R......R R......R R......R #......# #RRRRRR#"),
+	D(19, [["lava"], ["fire", 45]], [
+		4500,
+		10500,
+		14500
+	], "##....## #......# l......l l......l l......l ........ #......# ##....##"),
+	D(16, [["stone"], ["fire", 40]], [
+		4500,
+		9500,
+		13e3
+	], "#......# #......# ...aa... ...aa... ...aa... ...aa... #......# #......#"),
+	D(21, [
+		["relic"],
+		["stone"],
+		["fire", 45]
+	], [
+		6500,
+		14e3,
+		19500
+	], ".o.##.o. ...oo... ........ .aaaaaa. ........ .a....a. ........ ...##..."),
+	D(16, [["rune"], ["fire", 45]], [
+		6e3,
+		13e3,
+		18500
+	], "........ ........ ..RRRR.. ..RRRR.. ..RRRR.. ..RRRR.. #......# #......#"),
+	D(16, [["ice"], ["air", 35]], [
+		4500,
+		9500,
+		14e3
+	], "##....## ........ ........ ........ ........ ........ 11111111 ##1111##"),
+	D(17, [["relic"], ["stone"]], [
+		5500,
+		12e3,
+		15e3
 	], ".o.##.o. ...oo... ........ ........ aaaaaaaa ........ ........ ...##..."),
-	D(17, [["stone"], ["steam", 55]], [
-		9e3,
-		19500,
-		28e3
-	], "........ ........ ..aaaa.. #.aaaa.# #......# ........ ........ eeeeeeee"),
-	D(15, [
+	D(18, [["stone"], ["water", 45]], [
+		4500,
+		10500,
+		15e3
+	], "........ ........ ..aaaa.. #.aaaa.# #......# ........ ........ ........"),
+	D(22, [
 		["fog"],
 		["stone"],
 		["air", 40]
 	], [
-		5500,
-		12e3,
-		16e3
-	], "........ ........ ...##... ..ffff.. .ff..ff. ff.##.ff ........ aaaaaaaa"),
-	D(23, [["seal"], ["shock", 30]], [
-		12e3,
-		27e3,
-		36500
-	], "........ ........ ..ssss.. ..ssss.. ........ ........ ........ wwwwwwww"),
-	D(15, [
-		["ice"],
-		["rune"],
-		["shock", 25]
-	], [
-		6500,
-		14e3,
-		2e4
-	], "........ ........ rrrwwrrr r22##22r .wR##Rw. .222222. wwwwwwww ........"),
-	D(13, [["stone"], ["burn", 80]], [
-		11500,
-		25500,
-		34e3
-	], "##....## ........ .aPppPa. ..pppp.. .pp..pp. paa..aap ........ ##....##"),
-	D(15, [["rune"], ["shock", 50]], [
-		7e3,
-		15500,
-		22500
-	], "........ ........ .RR##RR. ..WwwW.. .ww..ww. wRR##RRw w......w ........"),
-	D(12, [["relic"], ["ice"]], [
-		6500,
-		14500,
-		20500
-	], ".o.oo.o. ........ ...11... ..1111.. .11..11. ........ #......# #......#"),
-	D(16, [["ice"], ["steam", 40]], [
-		7e3,
-		16e3,
-		20500
-	], "........ ........ .22##22. ...ee... ...ee... .22##22. ...ee... ...ee..."),
-	D(12, [["lava"], ["rune"]], [
-		7e3,
-		15e3,
-		22500
-	], "##....## ........ ........ .R.RR.R. lll..lll .R.RR.R. R.R..R.R ##.RR.##"),
-	D(16, [["seal"], ["steam", 50]], [
-		9e3,
-		19500,
-		25e3
-	], "........ ........ E..ee..E ..eeee.. .SS..SS. eSS..SSe e......e ........"),
-	D(16, [
-		["stone"],
-		["fog"],
-		["steam", 35]
-	], [
-		7e3,
-		16e3,
-		22500
-	], "...##... ........ .bffffb. .bffffb. .bffffb. ebffffbe eb....be ee.##.ee"),
-	D(18, [["burn", 45], ["earth", 30]], [
-		9500,
-		21500,
-		30500
-	], "##....## #......# p......p p......p p......p p......p #......# ##....##"),
-	D(16, [["shock", 30], ["water", 30]], [
-		9e3,
-		19500,
-		32500
-	], "........ ........ .w....w. .w....w. .w....w. .w....w. .w....w. .w....w."),
-	D(12, [["relic"], ["fog"]], [
-		5500,
-		12e3,
-		16500
-	], ".o.##.o. ...##... ........ ........ .ff..ff. .ff..ff. ........ ........"),
-	D(16, [["rune"], ["steam", 40]], [
-		7500,
-		16500,
-		23500
-	], "........ ........ ...##... .RRRRRR. ........ eRR##RRe ee....ee ee....ee"),
-	D(14, [["lava"], ["fire", 70]], [
-		8e3,
-		18e3,
-		23500
-	], "........ ........ ........ #......# #llllll# ........ ........ ........"),
-	D(16, [["seal"], ["burn", 45]], [
-		1e4,
-		22e3,
-		31e3
-	], "#......# #......# .S.pp.S. .SppppS. .SppppS. .S....S. #S....S# #p....p#"),
-	D(15, [
-		["relic"],
-		["seal"],
-		["burn", 40]
-	], [
-		10500,
-		23e3,
-		32500
-	], "##....## .o....o. ...pp... .spssps. spppppps ..p..p.. ........ ##....##"),
-	D(14, [["rune"], ["burn", 35]], [
-		9e3,
-		2e4,
-		28500
-	], "........ ........ ........ ........ .rr..rr. .rr..rr. pppppppp pp....pp"),
-	D(14, [["ice"], ["shock", 35]], [
-		9e3,
-		19500,
-		27500
-	], "........ ........ 2w....w2 2w....w2 2w....w2 2w....w2 2w....w2 2w....w2"),
-	D(12, [["relic"], ["stone"]], [
-		6e3,
-		13500,
-		18e3
-	], ".o.##.o. ...oo... ........ ........ .aa..aa. .aa..aa. ........ ...##..."),
-	D(16, [["stone"], ["steam", 70]], [
-		1e4,
-		22500,
-		31e3
-	], "##....## #......# EbbeebbE ..eeee.. ..eeee.. .bbeebb. #......# ##....##"),
-	D(16, [
-		["fog"],
-		["stone"],
-		["air", 35]
-	], [
-		5500,
-		12500,
-		16500
-	], "........ ........ ...aa... ..a##a.. .aa##aa. ffa..aff ff....ff f......f"),
-	D(17, [["seal"], ["shock", 25]], [
-		9e3,
-		2e4,
-		27500
-	], "........ ........ .sswwss. ..wwww.. ..wwww.. .sswwss. ........ ........"),
-	D(15, [
-		["ice"],
-		["rune"],
-		["shock", 30]
-	], [
-		8e3,
-		18e3,
-		24500
-	], "##....## ........ r......r r222222r r.wwww.r r222222r r.w..w.r ##.ww.##"),
-	D(15, [["stone"], ["burn", 65]], [
-		11500,
-		25e3,
-		33500
-	], "##....## ........ P......P ........ bbbbbbbb pp....pp pp....pp ##....##"),
-	D(15, [["rune"], ["shock", 45]], [
-		7500,
-		16500,
-		23500
-	], "........ ........ RRwwwwRR RRw##wRR rrr##rrr .WwwwwW. ........ ........"),
-	D(12, [["relic"], ["ice"]], [
-		7e3,
-		15e3,
-		20500
-	], ".o.oo.o. ........ 11....11 11....11 ........ ........ #......# #......#"),
-	D(17, [["ice"], ["steam", 60]], [
-		11e3,
-		24500,
-		33500
-	], "........ ........ ..1111.. ..1111.. ee1111ee ...ee... ...ee... ...ee..."),
-	D(12, [["lava"], ["rune"]], [
-		6e3,
-		13e3,
-		18e3
-	], "...##... ........ r......r r......r lll..lll r......r r......r rrr##rrr"),
-	D(14, [["seal"], ["steam", 80]], [
-		1e4,
-		22500,
-		33500
-	], "........ ........ .SS..SS. ........ ........ .SE..ES. eeeeeeee ee....ee"),
-	D(16, [
-		["stone"],
-		["fog"],
-		["steam", 50]
-	], [
-		9e3,
-		19500,
-		26500
-	], "#......# #......# ee....ee eeffffee aaaaaaaa ........ #ffffff# #ffffff#"),
-	D(15, [["burn", 35], ["earth", 30]], [
-		8500,
-		18500,
-		27e3
-	], "........ ........ ........ #.pppp.# #.pppp.# ........ ........ ........"),
-	D(18, [["shock", 30], ["water", 30]], [
-		8500,
-		18500,
-		28500
-	], "##....## #......# ...ww... ..wwww.. .ww..ww. w......w #......# ##....##"),
-	D(14, [["relic"], ["fog"]], [
-		5e3,
-		11500,
-		15500
-	], ".o....o. ........ ..f##f.. ..ffff.. ..ffff.. ..f##f.. ........ ........"),
-	D(16, [["rune"], ["steam", 60]], [
-		11e3,
-		24e3,
-		32500
-	], "........ ........ ..erre.. ..rrrr.. .rrrrrr. ..eeee.. ...ee... ...ee..."),
-	D(14, [["lava"], ["fire", 80]], [
-		9e3,
-		2e4,
-		27e3
-	], "........ ........ ........ ........ ........ ........ ll....ll ........"),
-	D(17, [["seal"], ["burn", 35]], [
-		7500,
-		16500,
-		22e3
-	], "........ ........ ..p##p.. ..ssss.. .pssssp. .pp##pp. ........ ........"),
-	D(16, [
-		["relic"],
-		["seal"],
-		["burn", 35]
-	], [
-		9e3,
-		20500,
-		27500
-	], ".o.##.o. ........ .ss..ss. .pppppp. ........ .ssppss. ........ ...##..."),
-	D(15, [["rune"], ["burn", 40]], [
-		1e4,
-		22e3,
-		32500
-	], "........ ........ .rrpprr. ..pppp.. .pppppp. .rr..rr. ........ ........"),
-	D(18, [["ice"], ["shock", 35]], [
-		7e3,
-		15e3,
-		22500
-	], "........ ........ ...##... .1.11.1. 1w1ww1w1 .1w##w1. 1.1ww1.1 ...ww..."),
-	D(12, [["relic"], ["stone"]], [
-		5500,
-		12500,
-		16500
-	], ".o.oo.o. ........ a......a #......# #......# a......a a......a a......a"),
-	D(13, [["stone"], ["steam", 35]], [
-		5e3,
-		11500,
-		16500
-	], "........ ........ ..bbbb.. .Eb##bE. ..b##b.. ........ eeeeeeee ee....ee"),
-	D(15, [
-		["fog"],
-		["stone"],
-		["air", 35]
-	], [
-		5e3,
-		11500,
-		16e3
-	], "........ ........ ...bb... .ff##ff. .ba##ab. bffffffb ........ ........"),
-	D(16, [["seal"], ["shock", 25]], [
-		7e3,
-		15500,
-		23500
-	], "##....## #......# ww....ww ws.ss.sw sws..sws ws....sw #w....w# ##....##"),
-	D(17, [
-		["ice"],
-		["rune"],
-		["shock", 30]
-	], [
-		9500,
-		21500,
-		28500
-	], "........ ........ ..R22R.. ..2222.. .222222. ..RRRR.. wwwwwwww RRRwwRRR"),
-	D(15, [["stone"], ["burn", 65]], [
-		1e4,
-		22500,
-		31e3
-	], "##....## ........ pp.aa.pp PpaaaapP .aaaaaa. ..pppp.. ...pp... ##....##"),
-	D(16, [["rune"], ["shock", 45]], [
-		1e4,
-		22500,
-		33500
-	], "........ ........ WRR..RRW #.wwww.# #.wwww.# .RR..RR. ........ ........"),
-	D(12, [["relic"], ["ice"]], [
-		6500,
-		14500,
-		20500
-	], ".o.oo.o. ........ ...11... ..1111.. .11..11. ........ #......# #......#"),
-	D(18, [["ice"], ["steam", 60]], [
-		11e3,
-		24500,
-		31500
-	], "#......# #......# .ee22ee. ..2222.. .222222. .ee..ee. #......# #......#"),
-	D(12, [["lava"], ["rune"]], [
-		5e3,
-		11e3,
-		16500
-	], "........ ........ ........ .RR##RR. ...##... llRRRRll ........ ........"),
-	D(16, [["seal"], ["steam", 45]], [
-		8e3,
-		17500,
-		24e3
-	], "........ ........ .e.SS.e. #e.SS.e# #eeSSee# .e....e. .e....e. ........"),
-	D(16, [
-		["stone"],
-		["fog"],
-		["steam", 45]
-	], [
-		8500,
-		18500,
-		26e3
-	], "........ ........ .affffa. #affffa# #affffa# ea.ee.ae ea.ee.ae ea.ee.ae"),
-	D(16, [["burn", 40], ["earth", 35]], [
-		9e3,
-		2e4,
-		3e4
-	], "#......# #......# ........ ........ ........ pp....pp #p....p# #p....p#"),
-	D(19, [["shock", 30], ["water", 30]], [
-		9e3,
-		19500,
-		31e3
-	], "##....## ........ ........ .w.ww.w. w.w..w.w .w.ww.w. ........ ##....##"),
-	D(12, [["relic"], ["fog"]], [
 		4500,
-		10500,
-		14500
-	], ".o....o. ........ ........ ...##... ...##... ........ ........ ffffffff"),
-	D(16, [["rune"], ["steam", 45]], [
-		8e3,
-		18e3,
-		23e3
-	], "........ ........ ee.RR.ee e..##..e eee##eee ...RR... ...RR... ...RR..."),
-	D(16, [["lava"], ["fire", 75]], [
-		8e3,
-		18e3,
-		25e3
-	], "...##... ........ ll....ll ........ ........ ........ ........ ...##..."),
-	D(17, [["seal"], ["burn", 40]], [
-		8500,
-		18500,
-		30500
-	], "#......# #......# ...ss... ..ssss.. .s....s. ........ #pppppp# #pppppp#"),
-	D(16, [
-		["relic"],
-		["seal"],
-		["burn", 40]
-	], [
 		1e4,
-		22500,
-		31e3
-	], ".o.oo.o. ........ pss..ssp #......# #......# pss..ssp p......p p......p"),
-	D(16, [["rune"], ["burn", 30]], [
-		7e3,
-		16e3,
-		22500
-	], "........ ........ ...##... ..RRRR.. ..RRRR.. ...##... ........ pppppppp"),
-	D(19, [["ice"], ["shock", 30]], [
-		7e3,
-		15500,
-		22500
-	], "........ ........ .11##11. ..wwww.. ..wwww.. .11##11. ........ ........"),
-	D(14, [["relic"], ["stone"]], [
+		14e3
+	], "........ ........ ...##... ..ffff.. .ff..ff. ff.##.ff ........ aaaaaaaa"),
+	D(15, [["stone"], ["air", 40]], [
+		4500,
+		9500,
+		15e3
+	], "........ ........ ..aaaa.. ..aaaa.. ........ ........ ........ ........"),
+	D(21, [
+		["ice"],
+		["rune"],
+		["air", 25]
+	], [
+		4500,
+		9500,
+		14e3
+	], "........ ........ rrr..rrr r22##22r ..R##R.. .222222. ........ ........"),
+	D(18, [["stone"], ["fire", 45]], [
 		4500,
 		10500,
 		15e3
-	], ".o....o. ........ ...##... ..aaaa.. .aaaaaa. ...##... ........ ........"),
-	D(16, [["stone"], ["steam", 80]], [
+	], "##....## ........ .a....a. ........ ........ .aa..aa. ........ ##....##"),
+	D(22, [["rune"], ["air", 45]], [
+		4500,
+		10500,
+		15e3
+	], "........ ........ .RR##RR. ........ ........ .RR##RR. ........ ........"),
+	D(17, [["relic"], ["ice"]], [
+		5500,
+		12500,
+		17e3
+	], ".o.oo.o. ........ ...11... ..1111.. .11..11. ........ #......# #......#"),
+	D(20, [["ice"], ["water", 40]], [
+		4e3,
+		9e3,
+		12500
+	], "........ ........ .22##22. ........ ........ .22##22. ........ ........"),
+	D(20, [["lava"], ["rune"]], [
+		7e3,
+		15500,
+		22e3
+	], "##....## ........ ........ .R.RR.R. lll..lll .R.RR.R. R.R..R.R ##.RR.##"),
+	D(16, [["stone"], ["water", 45]], [
+		4500,
+		10500,
+		16e3
+	], "........ ........ ........ ........ .bb..bb. .bb..bb. ........ ........"),
+	D(21, [
+		["stone"],
+		["fog"],
+		["water", 35]
+	], [
+		5e3,
+		11e3,
+		15e3
+	], "...##... ........ .bffffb. .bffffb. .bffffb. .bffffb. .b....b. ...##..."),
+	D(18, [
+		["stone"],
+		["fire", 45],
+		["earth", 30]
+	], [
+		4500,
+		1e4,
+		13500
+	], "##....## #......# a......a a......a a......a a......a #......# ##....##"),
+	D(15, [
+		["ice"],
+		["air", 35],
+		["water", 35]
+	], [
+		4500,
+		9500,
+		14e3
+	], "........ ........ .1....1. .1....1. .1....1. .1....1. .1....1. .1....1."),
+	D(16, [["relic"], ["fog"]], [
+		4500,
+		9500,
+		14e3
+	], ".o.##.o. ...##... ........ ........ .ff..ff. .ff..ff. ........ ........"),
+	D(20, [["rune"], ["water", 40]], [
+		4500,
+		10500,
+		15e3
+	], "........ ........ ...##... .RRRRRR. ........ .RR##RR. ........ ........"),
+	D(20, [["lava"], ["fire", 45]], [
+		4500,
+		1e4,
+		14500
+	], "........ ........ ........ #......# #llllll# ........ ........ ........"),
+	D(18, [["stone"], ["fire", 45]], [
+		5e3,
 		11500,
-		25e3,
-		33e3
-	], "##....## ........ E......E ........ ........ ee....ee ee....ee ##aaaa##"),
-	D(16, [
+		16e3
+	], "#......# #......# .b....b. .b....b. .b....b. .b....b. #b....b# #......#"),
+	D(17, [
+		["relic"],
+		["stone"],
+		["fire", 40]
+	], [
+		5e3,
+		11e3,
+		15500
+	], "##....## .o....o. ........ .a.aa.a. a......a ........ ........ ##....##"),
+	D(15, [["rune"], ["fire", 45]], [
+		5e3,
+		11e3,
+		16e3
+	], "........ ........ ........ ........ .rr..rr. .rr..rr. ........ ........"),
+	D(18, [["ice"], ["air", 35]], [
+		5e3,
+		11e3,
+		15500
+	], "........ ........ 2......2 2......2 2......2 2......2 2......2 2......2"),
+	D(18, [["relic"], ["stone"]], [
+		5500,
+		12500,
+		16500
+	], ".o.##.o. ...oo... ........ ........ .aa..aa. .aa..aa. ........ ...##..."),
+	D(18, [["stone"], ["water", 45]], [
+		5e3,
+		11e3,
+		15e3
+	], "##....## #......# .bb..bb. ........ ........ .bb..bb. #......# ##....##"),
+	D(22, [
 		["fog"],
 		["stone"],
-		["air", 65]
+		["air", 35]
 	], [
-		8500,
-		19e3,
-		26e3
-	], "........ ........ ........ #......# #bb..bb# .bb..bb. ffffffff ffffffff"),
-	D(17, [["seal"], ["shock", 25]], [
-		7500,
-		17e3,
-		26500
-	], "...##... ........ ..wwww.. .ssssss. ..wwww.. .swwwws. ........ ...##..."),
+		4500,
+		9500,
+		14e3
+	], "........ ........ ...aa... ..a##a.. .aa##aa. ffa..aff ff....ff f......f"),
+	D(13, [["stone"], ["air", 40]], [
+		4500,
+		9500,
+		16e3
+	], "........ ........ .aa..aa. ........ ........ .aa..aa. ........ ........"),
 	D(16, [
 		["ice"],
 		["rune"],
-		["shock", 30]
+		["air", 30]
 	], [
-		9e3,
-		20500,
-		3e4
-	], "##....## #......# 1..ww..1 1rwrrwr1 1wrwwrw1 1r.rr.r1 #.r..r.# ##.rr.##"),
-	D(15, [["stone"], ["burn", 70]], [
-		10500,
-		23500,
-		33e3
-	], "##....## #......# a.pppp.a a.pppp.a a.pppp.a P......P #......# ##....##"),
-	D(15, [["rune"], ["shock", 65]], [
-		11500,
-		25e3,
-		38e3
-	], "........ ........ .wW..Ww. .w....w. .ww..ww. RRw..wRR RR....RR RR....RR"),
-	D(13, [["relic"], ["ice"]], [
-		7e3,
-		15500,
-		22500
-	], "##.oo.## .o....o. 22....22 22....22 ........ ........ ........ ##....##"),
-	D(15, [["ice"], ["steam", 35]], [
-		6e3,
-		13500,
-		21e3
-	], "........ ........ ...##... ........ ........ ee.##.ee ee....ee 11111111"),
-	D(12, [["lava"], ["rune"]], [
 		4500,
 		9500,
+		14e3
+	], "##....## ........ r......r r222222r r......r r222222r r......r ##....##"),
+	D(18, [["stone"], ["fire", 45]], [
+		4500,
+		10500,
 		16500
-	], "...##... ........ ........ .l.ll.l. ........ rr....rr rr....rr rr.##.rr"),
-	D(16, [["seal"], ["steam", 45]], [
-		6500,
-		14500,
-		2e4
-	], "...##... ........ ........ .SSSSSS. eeeeeeee .ESSSSE. ........ ...##..."),
-	D(14, [
+	], "##....## ........ ........ ........ bbbbbbbb ........ ........ ##....##"),
+	D(21, [["rune"], ["air", 45]], [
+		5e3,
+		11e3,
+		15500
+	], "........ ........ RR....RR RR.##.RR rrr##rrr ........ ........ ........"),
+	D(19, [["relic"], ["ice"]], [
+		6e3,
+		13e3,
+		17500
+	], ".o.oo.o. ........ 11....11 11....11 ........ ........ #......# #......#"),
+	D(18, [["ice"], ["water", 45]], [
+		5e3,
+		11e3,
+		17e3
+	], "........ ........ ..1111.. ..1111.. ..1111.. ........ ........ ........"),
+	D(20, [["lava"], ["rune"]], [
+		5500,
+		12e3,
+		16e3
+	], "...##... ........ r......r r......r lll..lll r......r r......r rrr##rrr"),
+	D(16, [["stone"], ["water", 45]], [
+		4500,
+		1e4,
+		15e3
+	], "........ ........ .bb..bb. ........ ........ .b....b. ........ ........"),
+	D(19, [
 		["stone"],
 		["fog"],
-		["steam", 35]
+		["water", 45]
 	], [
-		7e3,
-		15500,
-		20500
-	], "........ ........ ..e##e.. .aeaaea. a.aeea.a ffe##eff ff....ff ff....ff"),
-	D(16, [["burn", 40], ["earth", 45]], [
-		7500,
-		17e3,
-		23500
-	], "........ ........ ........ .pp##pp. ...##... .pppppp. ........ ........"),
-	D(19, [["shock", 25], ["water", 25]], [
-		7e3,
-		15500,
-		22500
-	], "........ ........ .ww..ww. ...##... ...##... .ww..ww. ........ ........"),
-	D(13, [["relic"], ["fog"]], [
-		7500,
-		17e3,
-		24e3
-	], ".o.oo.o. ........ ........ ........ ........ ff....ff ff....ff ff....ff"),
-	D(14, [["rune"], ["steam", 40]], [
-		7e3,
-		15e3,
-		20500
-	], "........ ........ e..##..e e..ee..e e..ee..e e..##..e rrrrrrrr rrrrrrrr"),
-	D(15, [["lava"], ["fire", 55]], [
-		6500,
-		14e3,
-		19e3
-	], "........ ........ ........ .ll##ll. ...##... .l....l. ........ ........"),
-	D(16, [["seal"], ["burn", 40]], [
-		8e3,
-		18e3,
-		27e3
-	], "##....## #......# ...ss... ..pssp.. .ppsspp. pp....pp #......# ##....##"),
+		6e3,
+		13e3,
+		18e3
+	], "#......# #......# ........ ..ffff.. aaaaaaaa ........ #ffffff# #ffffff#"),
 	D(15, [
-		["relic"],
-		["seal"],
-		["burn", 30]
+		["stone"],
+		["fire", 35],
+		["earth", 30]
 	], [
-		8e3,
-		18e3,
-		25500
-	], "##.oo.## .o....o. ...pp... ..ssss.. ..ssss.. ...pp... ...pp... ##.pp.##"),
-	D(14, [["rune"], ["burn", 35]], [
-		8e3,
-		17500,
-		26500
-	], "##....## #......# .rrpprr. ..pppp.. ..pppp.. .rrpprr. #......# ##....##"),
-	D(13, [["ice"], ["shock", 25]], [
-		7e3,
-		15500,
-		24e3
-	], "........ ........ ........ #.wwww.# #.wwww.# ........ ........ 22222222"),
-	D(12, [["relic"], ["stone"]], [
+		4e3,
+		8500,
+		13500
+	], "........ ........ ........ #.aaaa.# #.aaaa.# ........ ........ ........"),
+	D(15, [
+		["ice"],
+		["air", 30],
+		["water", 30]
+	], [
+		4e3,
+		9e3,
+		13e3
+	], "##....## #......# ...11... ..1111.. .11..11. 1......1 #......# ##....##"),
+	D(20, [["relic"], ["fog"]], [
 		5e3,
 		11e3,
 		14500
-	], ".o....o. ........ ..a##a.. ..aaaa.. ..aaaa.. ...##... ........ ........"),
-	D(13, [["stone"], ["steam", 60]], [
+	], ".o....o. ........ ..f##f.. ..ffff.. ..ffff.. ..f##f.. ........ ........"),
+	D(14, [["rune"], ["water", 45]], [
+		4500,
+		1e4,
+		14500
+	], "........ ........ ...rr... ..rrrr.. .rrrrrr. ........ ........ ........"),
+	D(16, [["lava"], ["fire", 45]], [
+		5e3,
+		11500,
+		17e3
+	], "........ ........ ........ ........ ........ ........ ll....ll ........"),
+	D(18, [["stone"], ["fire", 35]], [
+		3500,
 		7500,
-		17e3,
-		22500
-	], "........ ........ .aaeeaa. ..E##E.. .ee##ee. eaa..aae e......e ........"),
+		10500
+	], "........ ........ ...##... ..aaaa.. ..aaaa.. ...##... ........ ........"),
 	D(17, [
+		["relic"],
+		["stone"],
+		["fire", 35]
+	], [
+		5e3,
+		11e3,
+		15500
+	], ".o.##.o. ........ .aa..aa. ........ ........ .aa..aa. ........ ...##..."),
+	D(16, [["rune"], ["fire", 45]], [
+		5e3,
+		11e3,
+		17500
+	], "........ ........ .rr..rr. ........ ........ .rr..rr. ........ ........"),
+	D(20, [["ice"], ["air", 35]], [
+		3500,
+		8e3,
+		11500
+	], "........ ........ ...##... .1.11.1. 1.1..1.1 .1.##.1. 1.1..1.1 ........"),
+	D(16, [["relic"], ["stone"]], [
+		5500,
+		12e3,
+		16e3
+	], ".o.oo.o. ........ a......a #......# #......# a......a a......a a......a"),
+	D(19, [["stone"], ["water", 35]], [
+		4e3,
+		8500,
+		12500
+	], "........ ........ ..bbbb.. ..b##b.. ..b##b.. ........ ........ ........"),
+	D(21, [
 		["fog"],
 		["stone"],
 		["air", 35]
 	], [
-		5500,
-		12e3,
-		16e3
-	], "........ ........ ..b##b.. .fbffbf. f.fbbf.f .fb##bf. f......f ........"),
-	D(24, [["seal"], ["shock", 35]], [
-		12e3,
-		27e3,
-		37e3
-	], "........ ........ wSSwwSSw wwwwwwww ........ .S....S. ........ ........"),
-	D(18, [
+		4500,
+		9500,
+		14e3
+	], "........ ........ ...bb... .ff##ff. .ba##ab. bffffffb ........ ........"),
+	D(15, [["stone"], ["air", 35]], [
+		4e3,
+		8500,
+		13500
+	], "##....## #......# ........ .a.aa.a. a.a..a.a .a....a. #......# ##....##"),
+	D(21, [
 		["ice"],
 		["rune"],
-		["shock", 35]
+		["air", 30]
 	], [
-		11e3,
-		24e3,
-		35500
-	], "#......# #......# 11.RR.11 11RRRR11 wRRRRRRw wwRRRRww #w.RR.w# #w....w#"),
-	D(13, [["stone"], ["burn", 70]], [
-		11e3,
-		24e3,
-		30500
-	], "...##... ...##... b.PppP.b b..pp..b b..pp..b b..pp..b b..pp..b ...pp..."),
-	D(16, [["rune"], ["shock", 45]], [
-		7e3,
-		16e3,
-		22e3
-	], "........ ........ W..##..W .rrrrrr. ..wwww.. wrr##rrw ww....ww w......w"),
-	D(17, [["relic"], ["ice"]], [
 		6500,
 		14500,
-		20500
-	], ".o....o. ........ ...22... ..2##2.. .22##22. ..2222.. ...22... ........"),
-	D(14, [["ice"], ["steam", 50]], [
-		9500,
-		21e3,
-		28500
-	], "##....## #......# ...ee... .2.22.2. 2.2ee2.2 .2.ee.2. #..ee..# ##1111##"),
-	D(12, [["lava"], ["rune"]], [
+		2e4
+	], "........ ........ ..R22R.. ..2222.. .222222. ..RRRR.. ........ RRR..RRR"),
+	D(18, [["stone"], ["fire", 45]], [
 		5e3,
 		11e3,
-		16e3
-	], "........ ........ .r....r. .r....r. .r....r. ll....ll #l....l# #r....r#"),
-	D(15, [["seal"], ["steam", 50]], [
-		6500,
-		14e3,
-		2e4
-	], "#......# #......# ........ .SSSSSS. .E....E. .S....S. #eeeeee# #eeeeee#"),
-	D(16, [
+		15500
+	], "##....## ........ ...aa... ..aaaa.. .aaaaaa. ........ ........ ##....##"),
+	D(18, [["rune"], ["air", 45]], [
+		5e3,
+		11e3,
+		15500
+	], "........ ........ .RR..RR. #......# #......# .RR..RR. ........ ........"),
+	D(18, [["relic"], ["ice"]], [
+		5500,
+		12e3,
+		17e3
+	], ".o.oo.o. ........ ...11... #.1111.# #11..11# ........ #......# #......#"),
+	D(21, [["ice"], ["water", 45]], [
+		5e3,
+		11500,
+		16500
+	], "#......# #......# ...22... ..2222.. .222222. ........ #......# #......#"),
+	D(19, [["lava"], ["rune"]], [
+		5e3,
+		11e3,
+		14500
+	], "........ ........ ........ .RR##RR. ...##... llRRRRll ........ ........"),
+	D(18, [["stone"], ["water", 45]], [
+		4500,
+		1e4,
+		15500
+	], "........ ........ ...bb... #..bb..# #..bb..# ........ ........ ........"),
+	D(20, [
 		["stone"],
 		["fog"],
-		["steam", 45]
+		["water", 45]
 	], [
-		9e3,
-		20500,
-		27500
-	], "........ ........ bf....fb #f....f# #f....f# bf....fb bfeeeefb beeeeeeb"),
-	D(15, [["burn", 35], ["earth", 35]], [
-		6e3,
-		13e3,
+		5500,
+		12500,
+		18e3
+	], "........ ........ .affffa. #affffa# #affffa# .a....a. .a....a. .a....a."),
+	D(16, [
+		["stone"],
+		["fire", 40],
+		["earth", 35]
+	], [
+		4500,
+		1e4,
+		14500
+	], "#......# #......# ........ ........ ........ aa....aa #a....a# #a....a#"),
+	D(15, [
+		["ice"],
+		["air", 35],
+		["water", 35]
+	], [
+		4500,
+		1e4,
+		13500
+	], "##....## ........ ........ .1.11.1. 1.1..1.1 .1.11.1. ........ ##....##"),
+	D(17, [["relic"], ["fog"]], [
+		4500,
+		1e4,
+		13500
+	], ".o....o. ........ ........ ...##... ...##... ........ ........ ffffffff"),
+	D(20, [["rune"], ["water", 45]], [
+		4500,
+		10500,
+		14e3
+	], "........ ........ ...RR... ...##... ...##... ...RR... ...RR... ...RR..."),
+	D(19, [["lava"], ["fire", 45]], [
+		5e3,
+		11e3,
+		15e3
+	], "...##... ........ ll....ll ........ ........ ........ ........ ...##..."),
+	D(16, [["stone"], ["fire", 40]], [
+		4e3,
+		8500,
+		13500
+	], "#......# #......# ...aa... ..aaaa.. .a....a. ........ #......# #......#"),
+	D(19, [
+		["relic"],
+		["stone"],
+		["fire", 40]
+	], [
+		6500,
+		14500,
 		18500
-	], "........ ........ pp....pp pp.##.pp ...##... ........ ........ ........"),
-	D(15, [["shock", 25], ["water", 35]], [
-		7500,
-		16500,
-		25e3
-	], "........ ........ ww....ww ww....ww ........ ........ ........ ........"),
-	D(15, [["relic"], ["fog"]], [
+	], ".o.oo.o. ........ .aa..aa. #......# #......# .aa..aa. ........ ........"),
+	D(16, [["rune"], ["fire", 30]], [
+		4e3,
+		8500,
+		12500
+	], "........ ........ ...##... ..RRRR.. ..RRRR.. ...##... ........ ........"),
+	D(15, [["ice"], ["air", 30]], [
+		3e3,
+		7e3,
+		1e4
+	], "........ ........ .11##11. ........ ........ .11##11. ........ ........"),
+	D(18, [["relic"], ["stone"]], [
+		4e3,
+		9e3,
+		14e3
+	], ".o....o. ........ ...##... ..aaaa.. .aaaaaa. ...##... ........ ........"),
+	D(16, [["stone"], ["water", 45]], [
+		4500,
+		1e4,
+		14500
+	], "##....## ........ ........ ........ ........ ........ ........ ##aaaa##"),
+	D(21, [
+		["fog"],
+		["stone"],
+		["air", 45]
+	], [
+		6e3,
+		13500,
+		18e3
+	], "........ ........ ........ #......# #bb..bb# .bb..bb. ffffffff ffffffff"),
+	D(16, [["stone"], ["air", 40]], [
+		4e3,
+		9e3,
+		14500
+	], "...##... ........ ........ .aaaaaa. ........ .a....a. ........ ...##..."),
+	D(14, [
+		["ice"],
+		["rune"],
+		["air", 30]
+	], [
+		4e3,
+		9e3,
+		13e3
+	], "##....## #......# 1......1 1r.rr.r1 1.r..r.1 1r.rr.r1 #.r..r.# ##.rr.##"),
+	D(18, [["stone"], ["fire", 45]], [
+		4500,
+		10500,
+		14500
+	], "##....## #......# a......a a......a a......a ........ #......# ##....##"),
+	D(18, [["rune"], ["air", 45]], [
+		5500,
+		12500,
+		18500
+	], "........ ........ ........ ........ ........ RR....RR RR....RR RR....RR"),
+	D(20, [["relic"], ["ice"]], [
 		6500,
 		14500,
 		19e3
-	], ".o.oo.o. ........ ...ff... ...##... ...##... ...ff... ...ff... ...ff..."),
-	D(14, [["rune"], ["steam", 45]], [
-		9e3,
-		20500,
-		28500
-	], "........ ........ .RR..RR. .eeeeee. ........ .RReeRR. ........ ........"),
-	D(15, [["lava"], ["fire", 45]], [
-		5500,
-		12e3,
-		17500
-	], "........ ........ ...##... .l.ll.l. l......l ...##... ........ ........"),
-	D(16, [["seal"], ["burn", 40]], [
-		7e3,
-		15e3,
-		22e3
-	], "........ ........ .pp##pp. ...pp... ...pp... .p.##.p. ssssssss ...pp..."),
-	D(15, [
-		["relic"],
-		["seal"],
-		["burn", 35]
-	], [
+	], "##.oo.## .o....o. 22....22 22....22 ........ ........ ........ ##....##"),
+	D(19, [["ice"], ["water", 35]], [
+		4e3,
 		8500,
-		18500,
-		26500
-	], ".o....o. ........ ppp..ppp #S.SS.S# #.S..S.# .Sp..pS. ........ ........"),
-	D(14, [["rune"], ["burn", 30]], [
-		7500,
-		17e3,
-		26e3
-	], "........ ........ .r....r. #rppppr# #rppppr# .r....r. .r....r. .r....r."),
-	D(15, [["ice"], ["shock", 30]], [
-		8e3,
-		18e3,
-		27e3
-	], "........ ........ ........ ........ wwwwwwww 22....22 #2....2# #2....2#"),
-	D(13, [["relic"], ["stone"]], [
-		6e3,
-		13e3,
-		17500
-	], ".o.oo.o. ........ ........ ..a##a.. ..a##a.. ........ ........ ........"),
-	D(16, [["stone"], ["steam", 60]], [
-		7500,
-		17e3,
-		23e3
-	], "........ ........ eEa##aEe eeaaaaee eeaaaaee ..a##a.. ........ ........"),
+		12e3
+	], "........ ........ ...##... ........ ........ ...##... ........ 11111111"),
+	D(14, [["lava"], ["rune"]], [
+		4e3,
+		8500,
+		13e3
+	], "...##... ........ ........ .l.ll.l. ........ rr....rr rr....rr rr.##.rr"),
+	D(19, [["stone"], ["water", 45]], [
+		4500,
+		10500,
+		15500
+	], "...##... ........ ........ .bbbbbb. ........ ..bbbb.. ........ ...##..."),
+	D(21, [
+		["stone"],
+		["fog"],
+		["water", 35]
+	], [
+		4500,
+		10500,
+		14500
+	], "........ ........ ...##... .a.aa.a. a.a..a.a ff.##.ff ff....ff ff....ff"),
+	D(22, [
+		["stone"],
+		["fire", 40],
+		["earth", 45]
+	], [
+		4500,
+		10500,
+		15e3
+	], "........ ........ ........ .aa##aa. ...##... .aaaaaa. ........ ........"),
 	D(16, [
+		["ice"],
+		["air", 25],
+		["water", 25]
+	], [
+		3e3,
+		7e3,
+		11500
+	], "........ ........ .11..11. ...##... ...##... .11..11. ........ ........"),
+	D(21, [["relic"], ["fog"]], [
+		7e3,
+		16e3,
+		20500
+	], ".o.oo.o. ........ ........ ........ ........ ff....ff ff....ff ff....ff"),
+	D(19, [["rune"], ["water", 40]], [
+		4500,
+		10500,
+		14e3
+	], "........ ........ ...##... ........ ........ ...##... rrrrrrrr rrrrrrrr"),
+	D(24, [["lava"], ["fire", 45]], [
+		5e3,
+		11e3,
+		15e3
+	], "........ ........ ........ .ll##ll. ...##... .l....l. ........ ........"),
+	D(16, [["stone"], ["fire", 40]], [
+		4e3,
+		9e3,
+		13e3
+	], "##....## #......# ...aa... ...aa... ...aa... ........ #......# ##....##"),
+	D(18, [
+		["relic"],
+		["stone"],
+		["fire", 30]
+	], [
+		5500,
+		12500,
+		17500
+	], "##.oo.## .o....o. ........ ..aaaa.. ..aaaa.. ........ ........ ##....##"),
+	D(16, [["rune"], ["fire", 40]], [
+		4e3,
+		9e3,
+		13e3
+	], "##....## #......# .rr..rr. ........ ........ .rr..rr. #......# ##....##"),
+	D(15, [["ice"], ["air", 25]], [
+		4500,
+		9500,
+		13500
+	], "........ ........ ........ #......# #......# ........ ........ 22222222"),
+	D(18, [["relic"], ["stone"]], [
+		4e3,
+		9e3,
+		12500
+	], ".o....o. ........ ..a##a.. ..aaaa.. ..aaaa.. ...##... ........ ........"),
+	D(20, [["stone"], ["water", 45]], [
+		4500,
+		9500,
+		13500
+	], "........ ........ .aa..aa. ...##... ...##... .aa..aa. ........ ........"),
+	D(23, [
 		["fog"],
 		["stone"],
 		["air", 35]
 	], [
+		4500,
+		1e4,
+		14e3
+	], "........ ........ ..b##b.. .fbffbf. f.fbbf.f .fb##bf. f......f ........"),
+	D(17, [["stone"], ["air", 50]], [
 		5e3,
-		11500,
-		15500
-	], "........ ........ ...##... .bffffb. .ff..ff. fbb##bbf ........ ........"),
-	D(22, [["seal"], ["shock", 30]], [
-		10500,
-		23e3,
-		32500
-	], "........ ........ .SS..SS. #wwwwww# #......# .SwwwwS. ........ ........"),
+		11e3,
+		16500
+	], "#......# ........ .bb..bb. ........ ........ .b....b. ........ #......#"),
 	D(15, [
 		["ice"],
 		["rune"],
-		["shock", 35]
+		["air", 35]
 	], [
+		5500,
+		12500,
+		16500
+	], "#......# #......# 11.RR.11 11RRRR11 .RRRRRR. ..RRRR.. #..RR..# #......#"),
+	D(18, [["stone"], ["fire", 45]], [
+		4500,
+		1e4,
+		14500
+	], "...##... ...##... b......b b......b b......b b......b b......b ........"),
+	D(21, [["rune"], ["air", 45]], [
+		4500,
+		1e4,
+		15e3
+	], "........ ........ ...##... .rrrrrr. ........ .rr##rr. ........ ........"),
+	D(27, [["relic"], ["ice"]], [
+		6e3,
+		13500,
+		17500
+	], ".o....o. ........ ...22... ..2##2.. .22##22. ..2222.. ...22... ........"),
+	D(19, [["ice"], ["water", 45]], [
+		5e3,
+		11e3,
+		14500
+	], "##....## #......# ........ .2.22.2. 2.2..2.2 .2....2. #......# ##1111##"),
+	D(16, [["lava"], ["rune"]], [
+		5e3,
+		11e3,
+		15500
+	], "........ ........ .r....r. .r....r. .r....r. ll....ll #l....l# #r....r#"),
+	D(19, [["stone"], ["water", 45]], [
+		5e3,
+		11e3,
+		16e3
+	], "#......# #......# ........ .bbbbbb. ........ .b....b. #......# #......#"),
+	D(20, [
+		["stone"],
+		["fog"],
+		["water", 45]
+	], [
+		6e3,
+		13500,
+		18500
+	], "........ ........ bf....fb #f....f# #f....f# bf....fb bf....fb b......b"),
+	D(20, [
+		["stone"],
+		["fire", 35],
+		["earth", 35]
+	], [
+		4e3,
 		9e3,
-		2e4,
-		3e4
-	], "........ ........ .1.rr.1. #1rrrr1# #1rrrr1# .1rrrr1. w1wrrw1w w1wwww1w")
+		14e3
+	], "........ ........ aa....aa aa.##.aa ...##... ........ ........ ........"),
+	D(16, [
+		["ice"],
+		["air", 30],
+		["water", 40]
+	], [
+		4500,
+		10500,
+		14500
+	], "........ ........ 11....11 11....11 ........ ........ ........ ........"),
+	D(20, [["relic"], ["fog"]], [
+		5500,
+		12500,
+		16e3
+	], ".o.oo.o. ........ ...ff... ...##... ...##... ...ff... ...ff... ...ff..."),
+	D(16, [["rune"], ["water", 45]], [
+		5500,
+		12e3,
+		19e3
+	], "........ ........ .RR..RR. ........ ........ .RR..RR. ........ ........"),
+	D(24, [["lava"], ["fire", 45]], [
+		4500,
+		10500,
+		15500
+	], "........ ........ ...##... .l.ll.l. l......l ...##... ........ ........"),
+	D(20, [["stone"], ["fire", 40]], [
+		4e3,
+		9e3,
+		12500
+	], "........ ........ ...##... ........ ........ ...##... aaaaaaaa ........"),
+	D(17, [
+		["relic"],
+		["stone"],
+		["fire", 35]
+	], [
+		5e3,
+		11500,
+		16500
+	], ".o....o. ........ ........ #b.bb.b# #.b..b.# .b....b. ........ ........"),
+	D(15, [["rune"], ["fire", 35]], [
+		4e3,
+		9e3,
+		14e3
+	], "........ ........ .r....r. #r....r# #r....r# .r....r. .r....r. .r....r."),
+	D(15, [["ice"], ["air", 35]], [
+		4e3,
+		9e3,
+		14500
+	], "........ ........ ........ ........ ........ 22....22 #2....2# #2....2#"),
+	D(16, [["relic"], ["stone"]], [
+		5e3,
+		11e3,
+		14500
+	], ".o.oo.o. ........ ........ ..a##a.. ..a##a.. ........ ........ ........"),
+	D(22, [["stone"], ["water", 45]], [
+		4500,
+		9500,
+		14e3
+	], "........ ........ ..a##a.. ..aaaa.. ..aaaa.. ..a##a.. ........ ........"),
+	D(22, [
+		["fog"],
+		["stone"],
+		["air", 35]
+	], [
+		4500,
+		9500,
+		13500
+	], "........ ........ ...##... .bffffb. .ff..ff. fbb##bbf ........ ........"),
+	D(16, [["stone"], ["air", 40]], [
+		4500,
+		9500,
+		15e3
+	], "........ ........ .bb..bb. #......# #......# .b....b. ........ ........"),
+	D(16, [
+		["ice"],
+		["rune"],
+		["air", 40]
+	], [
+		4500,
+		10500,
+		16500
+	], "........ ........ .1.rr.1. #1rrrr1# #1rrrr1# .1rrrr1. .1.rr.1. .1....1.")
 ];
 // src/core/daily.js
 var pad = (n) => String(n).padStart(2, "0");
