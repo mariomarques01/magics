@@ -9,6 +9,8 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ivory);font:600 16px/1.45 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ui,.screen{position:fixed;inset:0}
+/* instalado no iPhone, 100% pode deixar uma faixa vazia embaixo: 100vh é a tela inteira */
+@media (display-mode:standalone){html,body,#gl{height:100vh}}
 [hidden]{display:none!important}
 h1,h2,.btn,.ribbon,#banner,.node,.pop,b,.total{font-family:var(--display);font-weight:900}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}

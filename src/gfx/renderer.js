@@ -1,6 +1,7 @@
 import * as SH from './shaders.js';
+import { LIGHT_ONLY } from './fx3d.js';
 
-const TILE = 160, COLS = 8;
+const TILE = 192, COLS = 8;
 const PCELL = 128;
 const FLOATS = 14;
 
@@ -177,7 +178,7 @@ export class Renderer {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     const dpr = Math.min(devicePixelRatio || 1, 2) * this.quality;
     this.W = w; this.H = h; this.dpr = dpr;
     const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
@@ -307,18 +308,19 @@ export class Renderer {
       b.flush();
     };
     if (this.trayTex) { const [x, y, w, h] = this.tray; this.sprites.add(x + w / 2, y + h / 2, w, h, [0, 0, 1, 1], 1, 1, 1, 1); batch(this.sprites, this.trayTex, 'flat'); }
+    const comp = () => { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE); };
+    const floor = this.fx.filter((f) => f.floor); if (floor.length) { comp(); for (const f of floor) this.drawFx(f, this.scene); } // marcas no chão, sob as peças
     fill(this.sprites, this.partA, this.partG, (name) => batch(this.sprites, name === 'big' ? this.bigT.tex : this.atlas.tex, !name || name === 'big' ? 'sprite' : name));
     batch(this.sprites, this.atlas.tex, 'sprite');
     batch(this.partA, this.partTex, 'flat');
-    if (this.fx.length) {
+    if (this.fx.length > floor.length) {
       const soft = this.fx.filter((f) => this.soft(f)), under = (f) => f.kind === 'burst' && f.el === 6; // feixes de luz por baixo
-      const comp = () => { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 0.3); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE); };
       if (soft.length) { // volumes em meia resolução: são macios por natureza e custam 1/4
         this.to(this.vol); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const f of soft) this.drawFx(f, this.vol);
         this.to(this.scene); comp(); const u = this.use(this.layP); this.bind(this.vol.tex); gl.uniform1i(u.X, 0); this.full(u);
       }
-      const crisp = this.fx.filter((f) => !soft.includes(f));
-      if (crisp.some((f) => !under(f) && f.kind !== 'bolt')) { gl.disable(gl.BLEND); this.to(this.back); const u = this.use(this.copyP); this.bind(this.scene.tex); gl.uniform1i(u.X, 0); this.full(u); this.to(this.scene); }
+      const crisp = this.fx.filter((f) => !f.floor && !soft.includes(f));
+      if (crisp.some((f) => f.kind !== 'bolt' && !(f.kind === 'burst' && LIGHT_ONLY.has(f.el)))) { gl.disable(gl.BLEND); this.to(this.back); const u = this.use(this.copyP); this.bind(this.scene.tex); gl.uniform1i(u.X, 0); this.full(u); this.to(this.scene); }
       comp(); for (const f of crisp) if (under(f)) this.drawFx(f, this.scene);
       for (const f of crisp) if (!under(f)) this.drawFx(f, this.scene);
     }

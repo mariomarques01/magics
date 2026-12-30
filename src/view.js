@@ -325,7 +325,7 @@ export class BoardView {
       if ((s.special || s.type === PRISM) && Math.random() < 0.14 * this.fx.density) this.fx.aurora(s.type, this.px(x), this.py(y), cs, s.special);
       if (s.type === 0 && this.fx.forms[0] === 1 && Math.random() < 0.008 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.6, y: this.py(y) - cs * 0.2, vy: -cs * 0.9, vx: (Math.random() - 0.5) * cs * 0.4, swirl: (Math.random() - 0.5) * 3, drag: 0.4, k: 14, c: [1, 0.75, 0.3], c1: [1, 0.2, 0], s0: cs * 0.08, life: 0.9, glow: true }); // brasas do sol
       const gl = (T * 9 - (x + y)) % 46, shine = gl > 0 && gl < 2 ? 0.2 * Math.sin((gl / 2) * Math.PI) : 0; // reflexo que percorre o tabuleiro
-      const sx = this.px(x + (s.ox || 0)), sy = this.py(y + (s.oy || 0)), L = this.fx.lit(sx, sy); S.add(sx, sy, d * s.sx, d * s.sy, U(n), s.a * L[0], s.a * L[1], s.a * L[2], s.a, rot + (s.or || 0), Math.min(1, s.flash + shine));
+      const sx = this.px(x + (s.ox || 0)), sy = this.py(y + (s.oy || 0)), L = this.fx.lit(sx, sy); S.add(sx, sy, d * s.sx, d * s.sy, U(n), s.a * L[0], s.a * L[1], s.a * L[2], s.a, rot + (s.or || 0), -1 - Math.min(1, s.flash + shine));
       if (s.flash && !this.tasks.length) s.flash = 0;
     }
     this.cells.forEach((c, i) => {

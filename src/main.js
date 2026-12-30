@@ -6,6 +6,7 @@ import './style.css';
 import { Renderer } from './gfx/renderer.js';
 import { Effects, COLORS } from './gfx/effects.js';
 import { BoardView } from './view.js';
+import { FLOOR, governor } from './gfx/quality.js';
 import { Board, CHARGE, ELEMENTS, PRISM } from './core/board.js';
 import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterEnd } from './core/levels.js';
 import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
@@ -28,7 +29,7 @@ try { r = new Renderer($('#gl')); } catch (e) {
   ui.innerHTML = '<div id="veil"><div id="dialog"><h2>Ops!</h2><p>Este jogo precisa de WebGL2. Atualize o navegador ou ative a aceleração gráfica.</p></div></div>';
   throw e;
 }
-r.quality = Math.min(1, Math.max(0.5, Math.min(save.quality + 0.09, navigator.deviceMemory <= 3 ? 0.8 : 1)));
+const gov = governor(save.quality + 0.09, navigator.deviceMemory <= 3 ? 0.8 : 1); r.quality = gov.q;
 const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
@@ -137,7 +138,7 @@ function report() {
     `Quadros por segundo: ${Math.round(1000 / perf.ms)} em média, ${perf.worst ? Math.round(1000 / perf.worst) : '-'} no pior trecho · qualidade ${Math.round(r.quality * 100)}% · efeitos leves ${save.light ? 'sim' : 'não'}`,
     `Fases vencidas: ${unlocked()} · sequência diária ${save.daily.streak}`, 'Fase: tentativas / vitórias / jogadas que sobraram', ...L.map(([k, [t, w, m]]) => `${+k + 1}: ${t} / ${w} / ${w ? (m / w).toFixed(1) : '-'}`)].join('\n');
 }
-function lighten() { r.light = save.light; fx.density = save.light ? 0.5 : 0.45 + 0.55 * ((r.quality - 0.5) / 0.5); document.body.classList.toggle('light', save.light); r.scene = r.scene && (r.free(r.scene), null); refit(); }
+function lighten() { r.light = save.light; fx.density = save.light ? 0.5 : 0.45 + 0.55 * ((r.quality - FLOOR) / (1 - FLOOR)); document.body.classList.toggle('light', save.light); r.scene = r.scene && (r.free(r.scene), null); refit(); }
 
 function buildMap() {
   const GAP = 104, n = LEVELS.length, open = unlocked(), cur = Math.min(open, n - 1), box = $('#map-in'), C = WORLDS.length;
@@ -519,7 +520,7 @@ function frame(now) {
     acc += raw; frames++; const ms = (acc / frames) * 1000;
     if (frames === 60 || (frames === 14 && ms > 38)) {
       if (screen === 'game') { perf.ms += (ms - perf.ms) * 0.15; perf.worst = Math.max(perf.worst, ms); }
-      if (ms > 21 && r.quality > 0.5) { r.quality = Math.max(0.5, r.quality - (ms > 38 ? 0.25 : 0.14)); save.quality = r.quality; persistLocal(); lighten(); }
+      if (gov.measure(ms)) { save.quality = r.quality = gov.q; persistLocal(); lighten(); }
       acc = frames = 0;
     }
   }

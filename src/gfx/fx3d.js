@@ -43,7 +43,7 @@ void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float g=1.-pow(1.-mi
   float a=1.-tr; float f=1.-smoothstep(.5,1.,t); o=vec4(A,a)*f*smoothstep(1.,.8,r); }`;
 
 const sig = (g, b) => `${g}
-void main(){ vec2 P=p; { vec2 p=P; float xe=smoothstep(.74,1.,t); if(E.x<.5) p/=1.-.95*xe*xe; float r=length(p); o=vec4(0); if(r>1.02) return; float tt=min(t*3.4,1.),tb=tt-1.; float g0=1.+tb*tb*tb; float e=max(1.+2.4*tb*tb*tb+1.4*tb*tb,.02); vec3 ro,rd;
+void main(){ vec2 P=p; { vec2 p=P; float xe=E.x<.5?smoothstep(.74,1.,t):smoothstep(.46,.86,t); p/=E.x<.5?1.-.95*xe*xe:1.+.3*xe; float r=length(p); o=vec4(0); if(r>1.02) return; float tt=min(t*3.4,1.),tb=tt-1.; float g0=1.+tb*tb*tb; float e=max(1.+2.4*tb*tb*tb+1.4*tb*tb,.02); vec3 ro,rd;
   ${b}
   o*=smoothstep(1.,.9,r); if(E.x>.5) o*=1.-xe; }}`;
 
@@ -69,7 +69,7 @@ float gr(vec3 n){ vec3 a=vn(n*.32+T*.012+seed*.1); vec3 b=vn(n*.75+(a-.5)*.35-T*
    if(s<1.){ float z=sqrt(1.-s*s); vec3 n=vec3(p/R,z); n.xz=rot(T*.25+seed)*n.xz; float g=gr(n); float mu=.42+.58*pow(z,.55); float te=.5+(g-.5)*.95; te-=smoothstep(.62,.8,vn(n*.24+3.3).g)*.22; vec3 c=fireC(clamp(te*mu+.2,0.,1.2))*1.25; c+=vec3(1.4,.5,.12)*pow(1.-z,4.)*.7; float m=smoothstep(1.,.975,s); o=over(vec4(c*m,m),o); }`) },
   // Rubi: brilhante lapidado, com reflexões internas de verdade
   12: { src: sig('', `cam(p,.16,ro,rd); float k=.95*max(e,.03); float ay=T*1.9+seed,ax=-.5+.18*sin(T*1.6); mat3 M=mat3(cos(ay),0.,-sin(ay),0.,1.,0.,sin(ay),0.,cos(ay)); M=mat3(1.,0.,0.,0.,cos(ax),-sin(ax),0.,sin(ax),cos(ax))*M; mat3 I=transpose(M); NP=41; PL[0]=vec4(0.,1.,0.,.34*k); for(int i=0;i<8;i++){ float a=float(i)*.7854,b=a+.3927; vec2 u=vec2(cos(a),sin(a)),v=vec2(cos(b),sin(b)); PL[1+i]=vec4(u.x*.64,.768,u.y*.64,.6*k); PL[9+i]=vec4(v.x*.46,.888,v.y*.46,.56*k); PL[17+i]=vec4(v.x,0.,v.y,.8*k); PL[25+i]=vec4(u.x*.72,-.694,u.y*.72,.6*k); PL[33+i]=vec4(v.x*.81,-.586,v.y*.81,.645*k); }
-   float gl=exp(-r*r*3.)*g0; o=vec4(vec3(.9,.06,.05)*gl*.4,gl*.35); vec3 O=I*ro,Q=I*rd; float a,b; vec3 n,m; hull(O,Q,a,b,n,m); if(b>a){ vec3 x=O+Q*a; vec3 c=crystal(x,Q,n,vec3(.04,1.35,1.05)/k,1.76,M); c+=vec3(.34,.012,.03)*(.55+.6*max(dot(M*n,normalize(L0)),0.)); vec3 f=vn(x*.35/k+vec3(0.,-T*.08,seed)); c+=fireC(smoothstep(.45,.95,f.r)*.95)*.55*smoothstep(.75,.1,length(x)/k); float al=smoothstep(0.,.03,b-a); o=over(vec4(c*al,al),o); }
+   float gl=exp(-r*r*3.)*g0; o=vec4(vec3(.9,.06,.05)*gl*.4,gl*.35); vec3 O=I*ro,Q=I*rd; float a,b; vec3 n,m; hull(O,Q,a,b,n,m); if(b>a){ vec3 x=O+Q*a; vec3 c=crystal(x,Q,n,vec3(.04,1.35,1.05)/k,1.76,M); c+=vec3(.34,.012,.03)*(.55+.6*max(dot(M*n,normalize(L0)),0.)); vec3 f=vn(x*.35/k+vec3(0.,-T*.08,seed)); c+=fireC(smoothstep(.45,.95,f.r)*.95)*.55*smoothstep(.75,.1,length(x)/k); c=pow(max(c,0.),vec3(1.3,1.6,1.5))*vec3(1.12,.9,.95); float al=smoothstep(0.,.03,b-a); o=over(vec4(c*al,al),o); }
    for(int i=0;i<5;i++){ float j=float(i); vec2 c=(hash2(vec2(j,floor(T*3.+j*.37)))-.5)*vec2(1.2,.7)*k; vec2 v=abs(p-c); float w=sin(fract(T*3.+j*.37)*3.1416); float gs=(exp(-v.x*90.-v.y*15.)+exp(-v.y*90.-v.x*15.))*w*w; o+=vec4(vec3(1.3,1.1,1.05)*gs,gs*.5); }`) },
   // Gota: coroa de água transparente
   13: { src: sig(`float UP,RA,FA;
@@ -155,7 +155,24 @@ void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float R=.15+.72*(1.-
 // lufada pequena: anel de vento que gira e se abre
 const GUST = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; vec3 A=vec3(0.); float tr=1.; float g=1.-pow(1.-t,2.5); float dz=1./10.,z=.5-dz*ign(); for(int i=0;i<10;i++){ vec3 q=vec3(p.x,p.y*1.15,z); float l=length(q); vec2 s=rot(3.4/(l+.32)-T*9.)*q.xy; vec3 n=vn(vec3(s*.5,z*.4)+seed); float R=.25+.6*g; float an=atan(q.y,q.x); float bl=pow(.5+.5*sin(an*3.+5.5*log(l+.12)-T*13.+n.b*2.5+seed*6.),3.); float d=bl*1.25*smoothstep(.3,.8,n.r+.3*n.b)*smoothstep(R+.12,R-.15,l)*smoothstep(R*.15,R*.6,l)*(1.-t); float k=1.-exp(-d*dz*9.); A+=tr*k*mix(vec3(.45,.42,.6),vec3(1.1,1.08,1.12),clamp(.55+p.y*.5+z*.5,0.,1.)); tr*=1.-k; z-=dz; } o=vec4(A,1.-tr)*smoothstep(1.,.8,r); }`;
 
-export const BURSTS = { 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
+
+// ---- impacto: três camadas baratas (um plano cada) que dão peso aos golpes
+// frente de choque com fios de energia, estrias e clarão em cruz
+const SHOCK = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; vec2 u=p/max(r,.001); float k=1.-pow(1.-min(t*1.3,1.),3.4),R=.06+.8*k,f=1.-smoothstep(.3,1.,t); vec3 n=vn(vec3(u*.4,seed+t*.2)),m=vn(vec3(u*1.7,seed-t*.6)),l=vn(vec3(u*.9,r*.5-T*.4)); float d=r-R-(n.b-.5)*.09*k;
+  float w=.012+.03*(1.-t),ed=exp(-abs(d)/w)*(.35+1.1*n.r),e2=exp(-abs(d+.1*k+(m.b-.5)*.08)/(w*.6))*m.r*.8; float ta=smoothstep(-.3*k-.02,0.,d)*step(d,0.); ta*=ta*ta*(.1+1.2*l.r*l.r); float st=pow(clamp(m.r*1.15,0.,1.),5.)*smoothstep(R,R*.3,r)*smoothstep(0.,.12,r)*(1.-smoothstep(.1,.6,t))*1.6;
+  float h=max(1.-t*3.2,0.),co=exp(-r*r*(26.+90.*t))*h*1.6,cr=(exp(-abs(p.y)*70.-abs(p.x)*2.6)+exp(-abs(p.x)*70.-abs(p.y)*4.5)*.6)*h*h*1.5; float s=ed+e2; vec3 c=C*(ta*.5+s*1.25+st*.7)+vec3(1.,.98,.95)*(ed*ed*.8+co+cr)+C*(co+cr)*.6; o=vec4(c*f,min((ta*.12+s*.3+co*.6)*f,.6))*smoothstep(1.,.88,r); }`;
+// marca no chão, por baixo das peças: fendas em brasa, ondas, rachaduras vivas ou redemoinho (E.x: elemento)
+const MARK = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float k=1.-pow(1.-min(t*2.6,1.),3.),a=atan(p.y,p.x); vec3 n=vn(vec3(p*.6,seed)),m=vn(vec3(p*1.5,seed+t*.3)); float R=k*.92-(n.r-.5)*.35,in1=smoothstep(R,R-.22,r),cool=1.-smoothstep(.15,1.,t),ln; vec3 c;
+  if(E.x>.5&&E.x<1.5){ float q=r*26.-t*24.+(n.r-.5)*5.; ln=pow(.5+.5*sin(q),6.)*(1.-r*.6)+pow(1.-abs(m.r-.5)*2.,9.)*.8; c=C*ln*.9+vec3(.8,.95,1.)*ln*ln*.45; }
+  else if(E.x>2.5&&E.x<3.5){ float q=a*3.+9.*log(r+.12)-t*15.+(n.b-.5)*3.; ln=pow(.5+.5*sin(q),7.)*smoothstep(.04,.25,r)*(.5+m.r); c=mix(C,vec3(1.),.45)*ln*.9; }
+  else { vec4 v=voro(p*3.4+(m.rb-.5)*.5+seed,1.); vec4 v2=voro(p*7.5+seed,2.); float wd=.11*(1.-r*.6)*(.4+.6*cool); ln=smoothstep(wd,wd*.15,v.x)+smoothstep(.09,.0,v2.x)*.35*smoothstep(.6,.1,r); float hot=clamp(cool*(1.25-r*.8),0.,1.2); c=E.x<.5?fireC(ln*hot*1.05)*1.3:C*ln*hot*1.15+vec3(1.)*pow(ln*hot,3.)*.4; }
+  float al=in1*(1.-smoothstep(.55,1.,t)),sc=(E.x<.5||(E.x>1.5&&E.x<2.5))?.5*smoothstep(.95,.2,r):.18; c+=C*exp(-r*r*5.)*.5*cool*cool; o=vec4(c*al*smoothstep(1.,.75,r),sc*al); }`;
+// lança de luz: núcleo branco que se abre e fecha no meio da varredura (E.x: comprimento/altura)
+const LANCE = `void main(){ float ax=abs(p.x),hd=min(t*5.,1.)*1.1,en=smoothstep(hd,hd-.12,ax)*smoothstep(1.,.86,ax),op=pow(sin(3.1416*pow(t,.45)),1.4); float x=p.x*E.x; vec3 n=vn(vec3(ax*E.x*.16-T*2.2,p.y*.12,seed)),m=vn(vec3(ax*E.x*.5-T*4.,seed,.3)); float y=p.y+(n.r-.5)*.16*smoothstep(0.,.8,abs(x)),w=.02+.13*op*(.75+.5*m.r); float co=exp(-pow(y/w,2.)*1.6),gl=exp(-abs(y)*5.5)*.5,e1=exp(-pow((abs(y)-.36*op-(m.b-.5)*.2)*22.,2.))*n.b*.9; float src=exp(-length(vec2(x*.9,p.y))*4.)*1.1; o=vec4((C*(gl+e1*1.3+co*.7+src)+vec3(1.)*(co*1.15+src*src))*en*op,min(co*.8+gl*.3,1.)*en*op)*smoothstep(1.,.75,abs(p.y)); }`;
+
+// nenhum destes usa a cena de trás (dispensa a cópia do quadro)
+export const LIGHT_ONLY = new Set([6, 7, 8, 9]);
+export const BURSTS = { 7: { src: SHOCK }, 8: { src: MARK }, 9: { src: LANCE }, 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
 export const build = (HEAD, LIB, src) => HEAD + LIB + FXLIB + BODY_HEAD + src;
 
 // ---- folha de partículas 8 x 4, assada uma vez com volume e luz

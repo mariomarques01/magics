@@ -67,7 +67,9 @@ out vec2 uv,q0; out vec4 c; out float fl;
 void main(){ q0=a-.5; vec2 q=(a-.5)*i0.zw; float s=sin(i3.x),k=cos(i3.x); q=vec2(q.x*k-q.y*s,q.x*s+q.y*k)+i0.xy; gl_Position=vec4(q*P.xy+P.zw,0,1);
   uv=mix(i1.xy,i1.zw,a); c=i2; fl=i3.y; }`;
 export const BATCH_FS = HEAD + `in vec2 uv,q0; in vec4 c; in float fl; out vec4 o; uniform sampler2D X; float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
-void main(){ vec4 t=texture(X,uv); if(fl<2.) t.rgb=mix(t.rgb,vec3(t.a),fl); else { // caco: pedaço da própria peça recortado num polígono irregular, com quina iluminada
+void main(){ vec4 t=texture(X,uv); if(fl<0.){ // peça: contorno escuro que a separa do fundo e um pouco de nitidez
+  vec2 e=2.2/vec2(textureSize(X,0)); vec4 s=(texture(X,uv+e)+texture(X,uv-e)+texture(X,uv+vec2(e.x,-e.y))+texture(X,uv+vec2(-e.x,e.y)))*.25; float k=smoothstep(.15,.75,s.a)*(1.-t.a); t.rgb=clamp(t.rgb+(t.rgb-s.rgb)*.25*t.a,0.,max(t.a,.001)); t.a+=k*.6; t.rgb=mix(t.rgb,vec3(t.a),-fl-1.); }
+  else if(fl<2.) t.rgb=mix(t.rgb,vec3(t.a),fl); else { // caco: pedaço da própria peça recortado num polígono irregular, com quina iluminada
   float s=floor(fl),d=-1.,e=-1.,li=0.; for(int i=0;i<5;i++){ float k=float(i),a=(k+.7*h(s+k))*1.2566; vec2 n=vec2(cos(a),sin(a)); float v=dot(q0,n)-(.2+.2*h(s*1.7+k)); if(v>d){ e=d; d=v; li=dot(n,vec2(-.5,-.8)); } else e=max(e,v); }
   t*=smoothstep(.012,-.012,d); t.rgb+=t.a*(smoothstep(-.09,-.01,d)*(.12+.5*li)); t.rgb=max(t.rgb,0.); } o=t*c; }`;
 
