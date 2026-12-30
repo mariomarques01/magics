@@ -11,7 +11,7 @@ import * as cloud from './cloud.js';
 import * as os from './platform.js';
 import * as pwa from './pwa.js';
 import { earned } from './core/achievements.js';
-import { FORMS, formsOf, SET_COUNT } from './core/forms.js';
+import { FORMS, formsOf, isMat, kinOf, namesOf, SET_COUNT } from './core/forms.js';
 import { evaluate } from './core/bot.js';
 import { guide, serves } from './core/guide.js';
 import { save, persist, persistLocal, unlocked, absorb, onSave } from './save.js';
@@ -26,17 +26,18 @@ const fx = new Effects(r), view = new BoardView(r, fx);
 
 const icons = {};
 for (const [k, t] of Object.entries(ICONS)) icons[k] = r.icon(t);
-// ícones das três formas de cada elemento
-const formIcons = [0, 1, 2].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
+// ícones das formas de cada elemento
+const formIcons = [0, 1, 2, 3].map((f) => { r.setForms([f, f, f, f]); return ELEMENTS.map((_, e) => r.icon(e + '_0')); });
+const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selo' };
+const EVN = { ...NAME };
 let forms = [0, 0, 0, 0];
-function setForms(f) { forms = f; r.setForms(f); fx.forms = f; setSoundForms(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; }); }
+function setForms(f) { forms = f; r.setForms(f); fx.forms = kinOf(f); fx.mat = isMat(f); setSoundForms(fx.forms); const N = namesOf(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; NAME[k] = N[e]; }); }
 setForms(forms);
 // ferramentas e cenas do mapa usam os mesmos objetos do jogo, em tamanho grande
 for (const [k, n, f] of STILLS) { icons['t_' + k] = r.still(n, 176, f); document.querySelector(`[data-boost=${k}] img`).src = icons['t_' + k]; }
 const medals = [0, 1, 2, 3, 4].map((k) => r.still('medal' + k, 200));
 let marks = null;
 const landmarks = () => (marks ??= [['2_0', '2_1', '2_2', '3_0'], ['1_0', '1_1', '1_2', 'ice1'], ['3_0', '3_1', '3_2', '2_0'], ['0_0', '0_1', '0_2', 'relic']].map((l) => l.map((n) => { const f = +n[2] || 0; return r.still(/^\d/.test(n) ? n[0] + '_0' : n, 340, [f, f, f, f]); })));
-const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selo' };
 const TOOL = { hammer: 'Martelo de Pedra', wind: 'Mão do Vento', tide: 'Maré' };
 const WCOL = [['#5fae5a', '#123d2c'], ['#3f93d8', '#0b2a63'], ['#9d8be0', '#352766'], ['#d8622c', '#4d1218']];
 const TINT = [['rgba(10,30,28,.84)', 'rgba(150,230,150,.09)'], ['rgba(6,18,50,.84)', 'rgba(120,200,255,.09)'], ['rgba(34,26,72,.82)', 'rgba(225,215,255,.09)'], ['rgba(30,8,22,.86)', 'rgba(255,150,90,.08)']];
@@ -174,7 +175,7 @@ function buildMap() {
 const DAILY_FROM = 5, num = (v) => v.toLocaleString('pt-BR'), dateBR = (k) => k.slice(8) + '/' + k.slice(5, 7);
 const giveAll = (list) => { for (const k of list) save.boosters[k]++; return list.length ? `<p class="gift">${list.map((k) => `<img src="${icons['t_' + k]}" alt="${TOOL[k]}">`).join('')}Você ganhou ${list.length > 1 ? `${list.length} ferramentas` : `1 ${TOOL[list[0]]}`}!</p>` : ''; };
 function dailyDialog() {
-  const today = dayKey(), { lv: l } = dailyOf(today), b = dailyBoard(today), first = weekKey(today), best = save.daily.best[today], n = streakNow(save.daily, today);
+  const today = dayKey(), { lv: l } = dailyOf(today), b = dailyBoard(today), first = weekKey(today), best = save.daily.best[today], n = streakNow(save.daily, today); setForms(formsOf(dailyOf(today).index));
   const week = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => { const k = addDays(first, i); return `<div class="${save.daily.best[k] ? 'won' : ''} ${k === today ? 'today' : ''}"><small>${d}</small><svg><use href="#i-star"/></svg></div>`; }).join('');
   dialog(`<h2>Desafio do dia</h2><p class="sub">${dateBR(today)}, igual para todos</p><div class="week">${week}</div><p>${n ? `<b>${n} ${n > 1 ? 'dias seguidos' : 'dia'}.</b> ` : ''}Prêmio extra no 3º e no 7º dia seguido.</p><div class="dgoals">${b.goals.map((g) => `<div>${goalImg(g)}<b>${g.n}</b><br>${NAME[g.k]}</div>`).join('')}</div>${best ? `<p>Seu recorde hoje: <b>${num(best)}</b></p>` : `<p>${l.moves} jogadas, sem ferramentas. Tente quantas vezes quiser.</p>`}
     <div class="row"><button class="btn alt" data-do="rank">Ranking</button><button class="btn" data-do="go">Jogar!</button></div><button class="link" data-do="back">Voltar ao mapa</button>`, { go: () => { close(); start(-1, dailyBoard(dayKey()), dayKey()); }, rank: () => rankDialog(dailyDialog), back: close });
@@ -195,7 +196,7 @@ async function share(score) {
 }
 function eventDialog() {
   const today = dayKey(), ev = eventOf(today), w = save.week.id === weekKey(today) ? save.week : { pts: 0, got: 0 }, max = STEPS[STEPS.length - 1][0], left = weekLeft(today), next = STEPS[w.got];
-  dialog(`<h2>${ev.name}</h2><p>Cada peça de ${NAME[ev.el]} destruída vale 1 ponto, em qualquer fase.</p><div class="total">${num(w.pts)}</div><div class="track"><i style="width:${Math.min(100, (w.pts / max) * 100)}%"></i></div>
+  dialog(`<h2>${ev.name}</h2><p>Cada peça de ${EVN[ev.el]} destruída vale 1 ponto, em qualquer fase.</p><div class="total">${num(w.pts)}</div><div class="track"><i style="width:${Math.min(100, (w.pts / max) * 100)}%"></i></div>
     <div class="steps">${STEPS.map(([p, g], i) => `<div class="${i < w.got ? 'won' : ''}"><span>${g.map((k) => `<img src="${icons['t_' + k]}" alt="${TOOL[k]}">`).join('')}</span><b>${i < w.got ? '✓' : num(p)}</b></div>`).join('')}</div>
     <p>${next ? `Faltam ${num(next[0] - w.pts)} para o próximo prêmio.` : 'Você levou todos os prêmios!'} ${left > 1 ? `Termina em ${left} dias.` : 'Termina hoje.'}</p><div class="row"><button class="btn" data-do="ok">Fechar</button></div>`, { ok: close });
 }
@@ -262,7 +263,7 @@ function hud() {
 let focus = null, step = null, stepKey = '';
 function nextStep() {
   const open = board.goals.filter((g) => board.goalLeft(g)); if (!open.some((g) => g.k === focus)) focus = open[0]?.k ?? null;
-  step = focus && guide(board, focus); $('#step').classList.toggle('off', !step);
+  step = focus && guide(board, focus, namesOf(forms)); $('#step').classList.toggle('off', !step);
   document.querySelectorAll('.goal').forEach((e) => e.classList.toggle('focus', open.length > 1 && e.dataset.k === focus));
   const key = step ? focus + step.text : ''; if (key === stepKey) return; stepKey = key; if (!step) return;
   const pic = [step.el != null && icons[ELEMENTS[step.el]], step.on && icons[step.on === 'rune1' ? 'rune' : step.on]].filter(Boolean);
@@ -279,24 +280,24 @@ $('#goals').addEventListener('click', (e) => { const k = e.target.closest('.goal
 $('#step').addEventListener('click', point);
 // medalhões dos poderes: enchem com as peças destruídas e pulsam quando prontos
 let full = 0;
-const POWER = ['Poder do Fogo', 'Poder da Água', 'Poder da Terra', 'Poder do Ar'];
+const POWERS = [['Poder do Fogo', 'Poder da Água', 'Poder da Terra', 'Poder do Ar'], ['Poder da Brasa', 'Poder do Aço', 'Poder da Madeira', 'Poder da Ametista']], power = (e) => POWERS[+isMat(forms)][e];
 function charge() {
   if (!board.power) { document.querySelectorAll('.power').forEach((b) => { b.disabled = true; b.classList.remove('full', 'on'); }); return; }
   document.querySelectorAll('.power').forEach((b, e) => {
-    const v = board.power[e], ok = v >= CHARGE; b.style.setProperty('--p', v / CHARGE); b.disabled = !ok; b.classList.toggle('full', ok); b.setAttribute('aria-label', `${POWER[e]}: ${ok ? 'pronto' : `${Math.floor((v / CHARGE) * 100)}%`}`);
+    const v = board.power[e], ok = v >= CHARGE; b.style.setProperty('--p', v / CHARGE); b.disabled = !ok; b.classList.toggle('full', ok); b.setAttribute('aria-label', `${power(e)}: ${ok ? 'pronto' : `${Math.floor((v / CHARGE) * 100)}%`}`);
     if (ok && !(full & (1 << e))) { play('ready', e); teach('power', e); } full = ok ? full | (1 << e) : full & ~(1 << e);
   });
 }
 function aim(e) { // escolhe (ou larga) o poder do elemento
   if (busy || !board?.power || board.power[e] < CHARGE) return; view.selected = -1; tool = tool === 'p' + e ? null : 'p' + e; tools();
-  if (tool) toast(`${POWER[e]}: escolha uma casa.`); else $('#toast').classList.remove('on');
+  if (tool) toast(`${power(e)}: escolha uma casa.`); else $('#toast').classList.remove('on');
 }
 // cada mecânica é explicada uma única vez, quando aparece pela primeira vez
 let tip = null;
 const teach = (k, e) => { if (!save.tips[k] && !tip) tip = [k, e]; };
 function showTip() {
   if (!tip) return; const [k, e = 0] = tip; tip = null; if (save.tips[k]) return; save.tips[k] = 1; persistLocal();
-  const T = { supreme: [SUPREME[e], icons['sup' + e], `Você juntou 6 ou mais e criou a peça suprema: ${SUP_TEXT[e]}. Troque-a com qualquer peça ao lado para soltar o poder.`], spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${POWER[e]}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada e acerta fraquezas.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
+  const T = { supreme: [SUPREME[e], icons['sup' + e], `Você juntou 6 ou mais e criou a peça suprema: ${SUP_TEXT[e]}. Troque-a com qualquer peça ao lado para soltar o poder.`], spirit: ['Uma essência!', icons.spirit, 'Um quadrado de 4 peças iguais prende o elemento numa esfera de vidro. Combine-a: o vidro estoura e o elemento dispara até o que falta para vencer. Trocada com outra peça especial, ela a leva junto!'], power: [`${power(e)}!`, formIcons[forms[e]][e], 'As peças destruídas encheram o medalhão. Toque nele, abaixo do tabuleiro, e depois na casa que quer explodir. Não gasta jogada e acerta fraquezas.'], star: ['Peça radiante', icons.prism, 'Uma peça brilha por poucas jogadas; o número mostra quantas. Combine-a a tempo e o poder do elemento dela enche pela metade.'] }[k];
   dialog(`<h2>${T[0]}</h2><img class="lesson" src="${T[1]}" alt=""><p>${T[2]}</p><div class="row"><button class="btn" data-do="ok">Entendi</button></div>`, { ok: close });
 }
 function tools() {
@@ -311,13 +312,15 @@ function banner(text, c, mini) { const s = document.createElement('span'); s.tex
 const FUSION = { '00': 'Inferno!', 11: 'Tsunami!', 22: 'Terremoto!', 33: 'Furacão!', '01': 'Vapor!', '02': 'Magma!', '03': 'Tornado de Fogo!', 12: 'Selva Viva!', 13: 'Nevasca!', 23: 'Tempestade de Areia!' };
 const SUPREME = ['Supernova', 'Maremoto', 'Cataclismo', 'Ciclone'], SUP_TEXT = ['explode uma área enorme e chama dois meteoros sobre o que falta para vencer', 'uma onda varre três linhas e a coluna inteira', 'abala meio tabuleiro e atinge todos os obstáculos', 'leva embora dois elementos inteiros e toda a névoa'];
 const FURY = ['Fúria do Fogo!', 'Fúria da Água!', 'Fúria da Terra!', 'Fúria do Ar!'];
+const FUSION_M = { '00': 'Fornalha!', 11: 'Muralha de Aço!', 22: 'Floresta Viva!', 33: 'Chuva de Ametistas!', '01': 'Forja!', '02': 'Fogueira!', '03': 'Cristal Ardente!', 12: 'Martelo e Lenha!', 13: 'Lâmina de Cristal!', 23: 'Raiz de Cristal!' };
+const FURY_M = ['Fúria da Brasa!', 'Fúria do Aço!', 'Fúria da Madeira!', 'Fúria da Ametista!'], fury = (e) => (isMat(forms) ? FURY_M : FURY)[e];
 view.onBlast = (ev) => {
   if (ev.created.some((c) => c.piece.special === 's')) teach('spirit');
   const born = ev.created.find((c) => c.piece.special === 'x'), sup = ev.fx.filter((f) => f.kind === 'supreme');
   if (born) { banner(`${SUPREME[born.piece.type]}!`, PCOL[born.piece.type], true); teach('supreme', born.piece.type); }
   else if (sup.length) { slow = Math.max(slow, 0.25); banner(sup.length > 1 ? 'Poder Supremo!' : `${SUPREME[sup[0].el]}!`, PCOL[sup[0].el], true); }
   else if (PRAISE[ev.chain] && !finishing) banner(PRAISE[ev.chain], PCOL[5], true);
-  if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(FURY[b], PCOL[b], true); else banner(FUSION[[a, b].sort().join('')], PCOL[a], true); }
+  if (ev.combo) { const [a, b] = ev.combo; slow = 0.32; if (a < 4 && b < 4) play('fusion', a, b); if (a === PRISM && b === PRISM) banner('Harmonia Total!', '#8a2bc0', true); else if (a === PRISM) banner(fury(b), PCOL[b], true); else banner((isMat(forms) ? FUSION_M : FUSION)[[a, b].sort().join('')], PCOL[a], true); }
 };
 // cascatas longas merecem aplauso
 const PRAISE = { 3: 'Incrível!', 5: 'Espetacular!', 7: 'Lendário!' };
@@ -417,7 +420,7 @@ async function trySwap(a, b) {
 function spend(k) { save.boosters[k]--; persist(); document.querySelectorAll('.boost').forEach((b) => b.classList.remove('on')); $('#toast').classList.remove('on'); }
 // casa tocada: usa o martelo ou recusa o que não se move; true = nada mais a fazer
 function press(i) {
-  if (tool?.[0] === 'p') { const el = +tool[1]; tool = null; tools(); $('#toast').classList.remove('on'); if (!board.canCast(i, el)) return true; if (day) moveLog.push([i, -1 - el]); banner(FURY[el], PCOL[el], true); turn(board.cast(i, el)); return true; }
+  if (tool?.[0] === 'p') { const el = +tool[1]; tool = null; tools(); $('#toast').classList.remove('on'); if (!board.canCast(i, el)) return true; if (day) moveLog.push([i, -1 - el]); banner(fury(el), PCOL[el], true); turn(board.cast(i, el)); return true; }
   if (tool === 'hammer') { if (board.cells[i].piece?.type === 5) { toast('A relíquia não pode ser quebrada.'); return true; } tool = null; spend('hammer'); tools(); play('boom', 2); fx.bomb(2, view.px(board.xy(i)[0]), view.py(board.xy(i)[1]), view.cs, 0.5); turn(board.smash(i)); return true; }
   if (!board.movable(i)) { if (board.cells[i].fog || board.cells[i].blocker) { view.cells[i].hit = 0.7; play('bad'); } return true; }
   return false;

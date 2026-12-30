@@ -120,3 +120,8 @@ test('o fundo do tabuleiro nunca muda com combinações', () => {
   for (let k = 0; k < 6; k++) [...b.play(...b.possibleMoves(1)[0])];
   assert.deepEqual(keys, ['blocker', 'fog', 'hp', 'piece', 'rune', 'void']); assert.ok(b.cells.every((c) => !c.rune && !c.blocker));
 });
+
+test('fases de materiais não têm obstáculos que falam dos elementos e nunca são seguidas', async () => {
+  const { MATERIALS, FORMS, formsOf, namesOf } = await import('../src/core/forms.js'), { LEVELS } = await import('../src/core/levels.js');
+  for (const n of MATERIALS) { const b = new Board(LEVELS[n - 1], mulberry(n)); assert.doesNotMatch(JSON.stringify(b.goals) + b.cells.map((c) => c.blocker), /stone|lava|seal/, `fase ${n}`); assert.doesNotMatch(LEVELS[n - 1].tip ?? '', /Fogo|Água|Terra|\bAr\b/); assert.ok(!MATERIALS.has(n + 1)); assert.deepEqual(namesOf(formsOf(n - 1)), FORMS.map((f) => f[3])); }
+});

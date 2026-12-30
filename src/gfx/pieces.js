@@ -67,6 +67,42 @@ void fx(){ o=vec4(0); vec2 q=rot(-.9+.06*sin(T*1.6+V*5.))*p*vec2(1.16); q.y-=.13
 const PLUME = piece(3, `
 void fx(){ o=vec4(0); vec2 q=-(rot(-.86+.08*sin(T*1.5+V*5.))*p)*1.12; q.y+=.17*q.x*q.x-.06; vec2 u=vec2(q.x*1.04,q.y*.52); vec4 f=featT(u,V*.3+.1); if(f.a<=0.) return; float s=q.y>0.?1.:-1.; vec3 b=vn(vec3(q.x*.8+abs(q.y)*.6,q.y*.8,V)); vec3 n=normalize(vec3((b.r-.5)*.6,s*(.3-abs(q.y))*1.2+(b.b-.5)*.6,1.)); n.xy=rot(.92)*n.xy; float l=max(dot(n,normalize(L0)),0.); vec3 c=f.rgb*mix(vec3(.55,.45,.98),vec3(1.22,1.18,1.25),smoothstep(.2,.85,l)); c=mix(c,c*vec3(.7,.6,1.02),smoothstep(.3,-.9,q.x)*.55); o=vec4(c*f.a,f.a); }`);
 
+// materiais (quarto conjunto): brasa, aço, madeira e ametista, esculpidos a partir de um contorno sd()
+const MAT = `float ngon(vec2 q,float n,float r){ float k=6.28318/n,a=mod(atan(q.x,q.y)+k*.5,k)-k*.5; return length(q)*cos(a)-r; }
+float dm(float d,float B){ float k=clamp(1.+d/B,0.,1.); return B*sqrt(max(1.-k*k,0.)); }
+`;
+const EMBER = piece(0, MAT + `
+float sd(vec2 q){ float a=atan(q.y,q.x); return length(q*vec2(.96,1.06))-.74-.05*sin(a*3.+1.)-.035*sin(a*5.+2.4)-.02*sin(a*9.); }
+void fx(){ o=vec4(0); vec2 q=p*1.06; float d=sd(q),m=smoothstep(.014,-.014,d),pu=.8+.2*sin(T*2.2+V*6.); float gl=exp(-max(d,0.)*7.)*.75*pu; o=vec4(vec3(1.,.3,.04)*gl*.7,gl*.45); if(m<=0.) return; vec2 k=vec2(.014,0.); vec4 v=voro(q*2.5+3.7+V,1.); vec3 t1=vn(vec3(q*.8,T*.06+V)),t2=vn(vec3(q*2.4,V+.4)); vec2 r=vec2(hash(v.zw),hash(v.zw+3.7))-.5;
+  vec3 n=normalize(vec3((dm(sd(q-k),.5)-dm(sd(q+k),.5))/.028+r.x*1.1+(t2.r-.5)*.5,(dm(sd(q-k.yx),.5)-dm(sd(q+k.yx),.5))/.028+r.y*1.1+(t2.b-.5)*.5,.9)); vec3 L=normalize(L0),rf=reflect(vec3(0.,0.,-1.),n); float l=max(dot(n,L),0.); float cr=smoothstep(.17,.0,v.x),ht=clamp(.35+t1.r*.9-.25*length(q),0.,1.)*pu;
+  vec3 c=mix(vec3(.1,.035,.03),vec3(.42,.17,.12),l*l); c=mix(c,fireC(.3+.4*ht),smoothstep(.35,.95,t1.b+.35-.3*l)*.85); c=mix(c,fireC(.5+.5*ht),cr); c+=vec3(1.,.4,.08)*exp(-v.x*7.)*.38*pu; c=mix(c,env(rf),.03+.3*pow(1.-n.z,3.)); c+=vec3(1.,.9,.8)*pow(max(dot(rf,L),0.),16.)*.4; c+=vec3(1.,.35,.05)*smoothstep(-.12,0.,d)*.6; o=over(vec4(min(c,1.15)*m,m),o); }`, 2.4, 0.55);
+const STEEL = piece(1, MAT + `
+// escudo: placa sextavada, aro, cúpula no centro e seis rebites
+float sd(vec2 q){ return ngon(q,6.,.7)-.035; }
+float ht(vec2 q){ float a=sd(q),r=length(q),k=1.0472,b=mod(atan(q.x,q.y),k)-k*.5; vec2 v=r*vec2(sin(b),cos(b))-vec2(0.,.64); float h=min(clamp(-a*1.5,0.,.15),.15)-.05*smoothstep(.03,.0,abs(r-.5)); h=max(h,.13+sqrt(max(.36*.36-r*r,0.))*.62*step(r,.36)); return h+sqrt(max(.0036-dot(v,v),0.))*.9; }
+void fx(){ o=vec4(0); vec2 q=rot(.1+.03*sin(T+V*5.))*p*1.05; float d=sd(q),m=smoothstep(.013,-.013,d); vec3 L=normalize(L0); float gl=exp(-max(d,0.)*12.)*.3; o=vec4(vec3(.25,.55,1.)*gl*.6,gl*.4); if(m<=0.) return;
+  vec2 k=vec2(.01,0.); float r=length(q),a=atan(q.y,q.x),dome=smoothstep(.37,.35,r); float br=vn(vec3(r*7.,a*.12,V)).r+vn(vec3(r*19.,a*.2,V+.3)).b-1.; vec3 n=normalize(vec3(ht(q-k)-ht(q+k),ht(q-k.yx)-ht(q+k.yx),.024)); n=normalize(n+vec3(q*.35,0.)*(1.-dome)+br*.1*(1.-.7*dome)*vec3(cos(a),sin(a),0.)); vec3 rf=reflect(vec3(0.,0.,-1.),n); float l=max(dot(n,L),0.);
+  float an=(pow(abs(cos(a-2.2)),7.)+pow(abs(cos(a-.75)),12.)*.45)*(1.-dome); vec3 c=mix(vec3(.17,.29,.5),vec3(.74,.88,1.08),l*.9)+br*.09*(1.-.6*dome); c+=vec3(.8,.92,1.)*an*.42*smoothstep(.75,.95,n.z); c=mix(c,env(rf)*vec3(.75,.9,1.15),.25+.2*dome+.35*pow(1.-n.z,1.5)); c+=vec3(1.)*pow(max(dot(rf,L),0.),30.)*.9;
+  c*=1.-.55*smoothstep(.05,.0,abs(r-.385))-.3*smoothstep(.025,.0,abs(r-.5)); c*=.8+.2*smoothstep(.0,.05,-d); o=over(vec4(min(c,1.15)*m,m),o); }`, 2.2, 0.55);
+const WOOD = piece(2, MAT + `
+const vec2 EC=vec2(-.4,-.02); const vec2 ER=vec2(.33,.5);
+float cap(vec2 q){ return (length((q-EC)/ER)-1.)*.36; }
+float sd(vec2 q){ float y=q.y-EC.y,h=.5+.018*sin(q.x*17.)+.012*sin(q.x*31.+1.); float x=clamp(q.x,EC.x,.5); float e=(length((q-vec2(.5,EC.y))/vec2(.3,h))-1.)*.3; float b=max(abs(y)-h,max(EC.x-q.x,q.x-.5)); return min(min(b,e),cap(q)); }
+void fx(){ o=vec4(0); vec2 q=rot(-.38+.03*sin(T*.9+V*5.))*p*1.03; float d=sd(q),m=smoothstep(.014,-.014,d); vec3 L=normalize(L0); float gl=exp(-max(d,0.)*11.)*.3; o=vec4(vec3(.5,.8,.2)*gl*.45,gl*.4);
+  if(m>0.){ float y=clamp((q.y-EC.y)/.51,-1.,1.); vec3 g1=vn(vec3(q.x*.55,asin(y)*1.5,V)),g2=vn(vec3(q.x*1.3,asin(y)*4.,V+.3)); vec3 n=normalize(vec3((g2.b-.5)*.5,y*1.05+(g1.r-.5)*1.5+(g2.r-.5)*1.2,sqrt(max(1.-y*y,.04)))); n.xy=rot(.38)*n.xy; float l=max(dot(n,L),0.),f=smoothstep(.62,.38,g1.r*.55+g2.r*.45);
+    vec3 c=mix(vec3(.52,.29,.12),vec3(.17,.075,.03),f)*(.45+1.25*l); float mo=smoothstep(.52,.74,g1.b+.42*y+(g2.r-.5)*.5); c=mix(c,mix(vec3(.12,.32,.04),vec3(.5,.82,.16),l*.8+g2.b*.3),mo*.95); c+=vec3(1.,.8,.5)*pow(l,8.)*.14;
+    float e=cap(q),k=smoothstep(.012,-.012,e); if(k>0.){ vec2 u=(q-EC)/ER; vec3 t=vn(vec3(u*.6,V+.6)); float r=length(u+(t.rb-.5)*.16),rg=.5+.5*sin(r*32.+t.g*2.); vec3 w=mix(vec3(.97,.7,.36),vec3(.68,.37,.14),rg*.75*smoothstep(.0,.12,r)); w=mix(w,vec3(.66,.33,.12),smoothstep(.45,.0,r)*.45); float cr=smoothstep(.028,.0,abs(u.y-.35*u.x-.05*sin(u.x*9.)))*smoothstep(.0,.1,u.x)*smoothstep(.75,.5,u.x); w*=1.-.6*cr; w*=.86+.3*smoothstep(.7,-.7,dot(u,vec2(.5,-.7)))+.1; w=mix(w,vec3(.27,.13,.05),smoothstep(.86,.95,length(u))); w+=vec3(1.,.9,.6)*smoothstep(.06,.0,abs(length(u)-.84))*.25*smoothstep(0.,.8,dot(u,vec2(-.6,.7))); c=mix(c,w,k); }
+    o=over(vec4(min(c,1.1)*m,m),o); }
+  for(int i=0;i<2;i++){ vec2 z=q-(i==0?vec2(.2,.47):vec2(.16,.45)); z=rot(i==0?-.75:-2.2)*z; vec2 u=vec2((z.x-.24)/.27,z.y/.27); vec4 f=leafT(u,V+.2+float(i)*.4); if(f.a>0.){ float s=z.y>0.?1.:-1.; f.rgb*=1.25+.4*s; f.rgb+=vec3(.1,.22,.02); o=over(vec4(f.rgb*f.a,f.a),o); } } }`, 1.9, 0.55);
+const AMETHYST = piece(3, MAT + `
+float sd(vec2 q){ q=abs(q); return max(q.x-.47,dot(q-vec2(0.,.86),vec2(.7593,.6508))); }
+void fx(){ o=vec4(0); vec2 q=rot(.32+.05*sin(T*.9+V*5.))*p*1.03; float d=sd(q),m=smoothstep(.012,-.012,d); float gl=exp(-max(d,0.)*9.)*.42; o=vec4(vec3(.6,.35,1.)*gl*.6,gl*.4); if(m<=0.) return; vec3 L=normalize(L0);
+  // seis faces: uma central e uma de cada lado, no corpo e nas duas pontas
+  float ay=abs(q.y),sy=q.y<0.?-1.:1.,H=.86-.47*.7593/.6508,tp=smoothstep(-.006,.006,ay-H),W=.2*mix(1.,clamp((.86-ay)/(.86-H),0.,1.),tp),sd0=smoothstep(-.006,.006,abs(q.x)-W),sx=q.x<0.?-1.:1.;
+  vec3 n=normalize(vec3(sx*.95*sd0,sy*.85*tp,1.)); n.xy=rot(-.32)*n.xy; vec3 rf=reflect(vec3(0.,0.,-1.),n); float l=max(dot(n,L),0.);
+  vec2 u=q+n.xy*.35; vec4 v=voro(u*2.3+V*2.,1.); vec3 t=vn(vec3(u*.9,V+T*.02)); float in1=hash(v.zw); vec3 c=mix(vec3(.17,.04,.42),vec3(.72,.42,1.),clamp(l*.75+t.r*.35-.12+(in1-.5)*.3,0.,1.)); c+=vec3(.75,.5,1.)*pow(in1,6.)*.55*(.6+.4*sin(T*2.+in1*20.)); c+=vec3(.55,.25,.95)*smoothstep(.2,-.8,q.y)*.28;
+  c=mix(c,env(rf),.12+.3*pow(1.-n.z,2.)); float ed=min(min(abs(abs(q.x)-W),abs(ay-H)+9.*step(.47,abs(q.x))),9.); c+=vec3(.92,.82,1.)*smoothstep(.02,.003,ed)*.5; c+=vec3(.8,.65,1.)*smoothstep(-.035,-.008,d)*.5; c+=vec3(1.)*smoothstep(.05,.0,abs(q.x+.09-.05*q.y))*smoothstep(H,H-.2,ay)*.4; o=over(vec4(min(c,1.15)*m,m),o); }`, 2.4, 0.6);
+
 const PRISM = block(`void main(){ o=vec4(0); float r=length(p); vec3 L=normalize(L0); const float R=.74; float sh=exp(-dot((p+vec2(-.04,.62))*vec2(1.5,2.6),(p+vec2(-.04,.62))*vec2(1.5,2.6))*1.9)*.6; o=vec4(0.,0.,0.,sh*smoothstep(1.,.8,max(abs(p.x),abs(p.y)))); float m=smoothstep(R+.012,R-.012,r);
   if(m>0.){ vec3 n=vec3(p/R,sqrt(max(1.-r*r/(R*R),0.))); vec3 k=refract(vec3(0.,0.,-1.),n,.7); vec3 x=n; float st=-2.*dot(n,k)/12.; vec3 A=vec3(0.); float tr=1.; for(int i=0;i<12;i++){ x+=k*st; float l=length(x); float a=atan(x.y,x.x)/1.5708+l*1.8-T*.7; float id=mod(floor(a),4.),f=fract(a); vec3 w=vn(x*.5+vec3(0.,0.,T*.05)); float d=smoothstep(.3,.75,w.r+(1.-l)*.25)*smoothstep(1.02,.8,l)*smoothstep(0.,.15,f)*smoothstep(1.,.85,f); vec3 c=id<.5?vec3(1.5,.4,.06):id<1.5?vec3(.35,.85,.12):id<2.5?vec3(.05,.45,1.3):vec3(.85,.72,1.3); float q=1.-exp(-d*st*5.); A+=tr*q*c*(.6+w.b); tr*=1.-q; } vec3 c=A+vec3(.03,.03,.07)*tr+vec3(1.2,1.1,.95)*exp(-r*r*22.)*(.75+.2*sin(T*4.)); vec3 rf=reflect(vec3(0.,0.,-1.),n); c=mix(c,env(rf),.05+.8*pow(1.-n.z,3.5)); c+=vec3(1.)*pow(max(dot(rf,L),0.),70.); c+=vec3(1.)*smoothstep(1.,.5,length(rot(.7)*(p-vec2(-.27,.34))/vec2(.2,.09)))*.6; o=over(vec4(c*m,m),o); }
   for(int i=0;i<4;i++){ float b=T*1.6+float(i)*1.5708; vec2 s=rot(.45)*vec2(cos(b)*.87,sin(b)*.28); vec3 c=i==0?vec3(1.,.4,.06):i==1?vec3(.35,.9,.15):i==2?vec3(.1,.55,1.):vec3(.85,.76,1.); float l=length(p-s); float f=(exp(-l*l*500.)+exp(-l*14.)*.45)*(sin(b)>0.&&r<R?.0:1.)*smoothstep(1.,.88,max(abs(p.x),abs(p.y))); o+=vec4(mix(c,vec3(1.),smoothstep(.06,.02,l))*f,f*.8); } o=min(o,1.); }`);
@@ -126,5 +162,6 @@ export const PIECES = (HEAD, LIB) => Object.fromEntries(Object.entries({
   fire0: FIRE, water0: WATER, earth0: EARTH, air0: AIR,
   fire1: piece(0, fromSig(11, 0.45, 0.98, 0, 'o*=smoothstep(.8,.62,length(vp()));', [['float R=.47*e', 'float R=.54*e'], ['(4.6-4.2*c1.r)', '(5.4-4.2*c1.r)']])), water1: SNOW, earth1: piece(2, fromSig(17, 0.45, 1.13, -0.03, 'o.rgb*=mix(vec3(1.25),vec3(1.7,1.55,1.6),smoothstep(-.45,-.2,p.y));', [['(i==0?.18:.095+.06*', '(i==0?.235:.125+.07*'], ['i==0?1.36:.58+.42*', 'i==0?1.34:.62+.42*'], ['<.78*SO', '<.64*SO'], ['(i==0?0.:.19)', '(i==0?0.:.23)']]), 2.6, 0.6), air1: STORM,
   fire2: piece(0, fromSig(12, 0.45, 1.13, 0, '', [['ax=-.5+.18*sin(T*1.6)', 'ax=-.98+.12*sin(T*1.6)'], ['ay=T*1.9', 'ay=T*.8']]), 2.6, 0.5), water2: piece(1, fromSig(15, 0.45, 1.24, 0, 'o.rgb=o.rgb*vec3(1.1,1.4,1.5)+vec3(0.,.05,.1)*o.a;', [['cam(p*1.02,.86,', 'cam(p*1.02,1.12,']])), earth2: LEAF, air2: PLUME,
+  fire3: EMBER, water3: STEEL, earth3: WOOD, air3: AMETHYST,
   suprema: SUPREMA, prism: PRISM, relic: RELIC, ice: ICE, stone: STONE, lava: LAVA, fog: FOG, rune: RUNE, seal: SEAL, medal: MEDAL, hammer: HAMMER,
 }).map(([k, f]) => [k, f(HEAD, LIB)]));

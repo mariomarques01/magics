@@ -74,6 +74,7 @@ export class Effects {
   // matéria de cada elemento no ar: fogo, borrifo, poeira ou rajada
   matter(el, x, y, w, o = {}) {
     if (this.gem(el)) return this.glint(el, x, y, w * 1.15, { h: (o.h ?? w) * 1.15, dur: Math.max(o.dur ?? 0.75, 0.75) });
+    if (this.mat && el > 0) return this.glint(el, x, y, w * 1.1, { h: (o.h ?? w) * 1.1, dur: Math.max(o.dur ?? 0.75, 0.75) });
     if (el === 0) this.cloud(x, y, w, [0.3, 0.27, 0.26], { heat: 1, dens: 1, dur: 0.75, ...o });
     else if (el === 1) this.cloud(x, y, w, [0.86, 0.95, 1], { dens: 0.42, dur: 0.75, ...o });
     else if (el === 2) this.cloud(x, y, w, [0.6, 0.47, 0.34], { dens: 0.75, dur: 1, ...o });
@@ -154,8 +155,19 @@ export class Effects {
   }
   shards(x, y, s, n, cols) { this.many(n, (i) => ({ x, y, vx: R(-4.4, 4.4) * s, vy: R(-6, 0.5) * s, g: 15 * s, drag: 0.5, k: PT.ice, c: cols[i % cols.length], s0: R(0.16, 0.42) * s, s1: 0.08 * s, life: R(0.5, 0.95), rot: R(0, 6), vr: R(-12, 12), glow: i % 3 === 0 })); }
 
+  // material se partindo: aço solta faíscas, madeira solta lascas e folhas, ametista vira cacos; a brasa segue o fogo
+  popMat(el, x, y, s, n) {
+    const go = (m, k, cols, g, o = {}) => this.many(m * n, () => ({ x, y, vx: R(-4.6, 4.6) * s, vy: R(-6, 0.5) * s, g: g * s, drag: 0.6, k: pick(k), c: pick(cols), s0: R(0.14, 0.38) * s, s1: 0.07 * s, life: R(0.5, 0.95), rot: R(0, 6), vr: R(-11, 11), ...o }));
+    if (el === 0) { go(5, [PT.shard, PT.shard2], [[0.3, 0.12, 0.1], [0.55, 0.2, 0.12]], 17); return false; }
+    if (el === 1) { go(6, [PT.shard, PT.shard2], [[0.85, 0.93, 1], [0.55, 0.68, 0.85], [0.35, 0.47, 0.65]], 19); this.many(9 * n, () => { const a = R(0, 6.28), v = R(4, 8) * s; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 8 * s, drag: 2.2, k: PT.spark, align: true, c: [1, 0.95, 0.75], c1: [1, 0.5, 0.1], s0: R(0.25, 0.55) * s, life: R(0.25, 0.55), glow: true, a: 0.85 }; }); }
+    else if (el === 2) { go(9, [PT.shard, PT.shard2], [[1, 0.78, 0.45], [0.85, 0.56, 0.27], [0.95, 0.7, 0.38]], 15); this.many(4 * n, () => ({ x, y, vx: R(-3, 3) * s, vy: R(-3.6, -0.8) * s, g: 2.4 * s, drag: 1.8, k: PT.leaf, c: pick([[0.5, 0.9, 0.2], [0.75, 1, 0.35]]), s0: R(0.2, 0.34) * s, s1: 0.14 * s, life: R(0.8, 1.4), rot: R(0, 6), vr: R(-6, 6), swirl: R(-3, 3) })); }
+    else { this.shards(x, y, s, 10 * n, [[0.72, 0.45, 1], [0.95, 0.85, 1], [0.48, 0.2, 0.85]]); go(3, [PT.star], [[1, 1, 1], [0.85, 0.7, 1]], 0, { glow: true }); }
+    this.glow(x, y, this.hues[el], s * 1.5, 0.25, 0.22 * Math.min(1, n)); return true;
+  }
+
   // peça comum sumindo
   pop(el, x, y, s, n = 1) {
+    if (this.mat && el < 4 && this.popMat(el, x, y, s, n)) return;
     if (this.gem(el)) { this.chips(el, x, y, s, 9 * n); this.glow(x, y, this.hues[el], s * 1.5, 0.25, 0.2 * Math.min(1, n)); return; }
     if (el < 4 && this.forms[el]) { this.popForm(el, this.forms[el], x, y, s, n); n *= 0.4; }
     const pal = PAL[Math.min(el, 4)];
@@ -221,7 +233,7 @@ export class Effects {
   // varredura de linha/coluna
   beam(el, x, y, s, dir, e0, e1) {
     const rot = dir === 'v' ? Math.PI / 2 : 0, w = (e0 + e1 + 2) * s, mid = ((e1 - e0) / 2) * s;
-    const form = this.forms[el], gem = this.gem(el), dur = gem ? 1 : el === 2 ? 0.95 : 0.8;
+    const hard = this.mat && el > 0, form = hard ? 0 : this.forms[el], gem = hard || this.gem(el), dur = gem ? 1 : el === 2 ? 0.95 : 0.8;
     // formas cristalinas somam agulhas; a tempestade soma raios
     if (el === 1 && form === 1) this.r.addFx({ kind: 'beam', el: 4, x: dir === 'h' ? x + mid : x, y: dir === 'v' ? y + mid : y, w, h: s * 2.7, rot, e0, e1, dur: 0.95, color: [0.45, 0.8, 1] });
     if (el === 3 && form === 1) for (const d of [-0.18, 0.18]) this.bolt(dir === 'h' ? x - (e0 + 0.5) * s : x + d * s, dir === 'v' ? y - (e0 + 0.5) * s : y + d * s, dir === 'h' ? x + (e1 + 0.5) * s : x - d * s, dir === 'v' ? y + (e1 + 0.5) * s : y - d * s, s * 1.3, [0.75, 0.65, 1]);

@@ -2,11 +2,11 @@
 // el: elemento a combinar (0 a 3, ou null); on: o que há no tabuleiro; cells: casas a destacar.
 import { RELIC } from './board.js';
 
-const EL = ['Fogo', 'Água', 'Terra', 'Ar'], KIND = ['fire', 'water', 'earth', 'air'];
+const ELS = ['Fogo', 'Água', 'Terra', 'Ar'], KIND = ['fire', 'water', 'earth', 'air'];
 const BLOCK = { ice: [0, 'ao lado do gelo'], lava: [1, 'ao lado da lava'], stone: [2, 'ao lado da pedra'], fog: [3, 'na névoa ou ao lado dela'] };
 const where = (b, ok) => b.cells.flatMap((c, i) => (!c.void && ok(c, i) ? [i] : []));
 
-export function guide(b, k) {
+export function guide(b, k, EL = ELS) {
   if (KIND.includes(k)) { const el = KIND.indexOf(k); return { el, on: null, text: `Combine 3 ou mais de ${EL[el]}`, cells: where(b, (c) => c.piece?.type === el) }; }
   if (BLOCK[k]) { const [el, at] = BLOCK[k]; return { el, on: k, text: `Combine ${at}. ${EL[el]} quebra mais rápido`, cells: where(b, (c) => (k === 'fog' ? c.fog : c.blocker === k)) }; }
   if (k === 'seal') { const el = b.cells.find((c) => c.blocker === 'seal')?.el ?? 0; return { el, on: 'seal' + el, text: `Combine ${EL[el]} ao lado do selo de ${EL[el]}`, cells: where(b, (c) => c.blocker === 'seal' && c.el === el) }; }
