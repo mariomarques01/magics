@@ -1,3 +1,6 @@
 node_modules
 dist
 desktop/saida
+*-debug.log
+.firebase
+.firebaserc

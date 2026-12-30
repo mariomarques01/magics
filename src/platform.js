@@ -33,5 +33,16 @@ export async function share(text) { // true se o sistema cuidou do compartilhame
   } catch { return true; /* cancelado */ }
   return false;
 }
+// conta do Google escolhida no Android: devolve o token para a nuvem, ou null. O complemento nativo só entra quando
+// a nuvem for ligada (docs/nuvem-e-cobranca.md); até lá o botão não aparece.
+let social = null;
+export async function google(client) {
+  if (kind !== 'android' || !client) return null;
+  try {
+    if (!social) { const { registerPlugin } = await import('@capacitor/core'), S = registerPlugin('SocialLogin'); await S.initialize({ google: { webClientId: client, mode: 'online' } }); social = { S }; } // embrulhado: um plugin devolvido por função async seria tratado como promessa
+    return (await social.S.login({ provider: 'google', options: {} })).result?.idToken ?? null;
+  } catch { return null; /* cancelado ou sem Play Services */ }
+}
+export const hasGoogle = (client) => kind === 'android' && !!client && !!C.isPluginAvailable?.('SocialLogin');
 export const quit = () => desk?.quit();
 export const fullscreen = () => (desk ? desk.fullscreen() : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());

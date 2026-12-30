@@ -21,7 +21,7 @@ export function clean(s) {
     stars: list(s.stars, 3), best: list(s.best, 1e8), boosters: Object.fromEntries(['hammer', 'wind', 'tide'].map((k) => [k, int(s.boosters?.[k], 999)])), streak: int(s.streak, 9999), at: int(s.at, 1e14),
     daily: { best: Object.fromEntries(Object.entries(s.daily?.best ?? {}).filter(([k]) => day(k)).slice(-40).map(([k, v]) => [k, int(v, 1e8)])), last: day(s.daily?.last) ? s.daily.last : null, streak: int(s.daily?.streak, 9999), top: int(s.daily?.top, 1e8) },
     week: { id: day(s.week?.id) ? s.week.id : null, pts: int(s.week?.pts, 1e6), got: int(s.week?.got, 4) },
-    paid: Array.isArray(s.paid) ? s.paid.filter(Number.isSafeInteger).slice(0, 2000) : [],
+    paid: Array.isArray(s.paid) ? s.paid.filter((v) => Number.isSafeInteger(v) || (typeof v === 'string' && /^[\w.:-]{1,120}$/.test(v))).slice(0, 2000) : [],
   };
 }
 const sum = (t) => { let h = 7; for (const c of t) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h.toString(36); };

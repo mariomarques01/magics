@@ -1,0 +1,21 @@
+rules_version = '2';
+// Princípio: o jogador só escreve o próprio progresso. Ranking e compras são gravados apenas pelo servidor.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me(id) { return request.auth != null && request.auth.uid == id; }
+
+    match /progress/{uid} {
+      allow get, delete: if me(uid);
+      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['data'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 32768;
+    }
+    // só nome e pontos; o documento não revela quem é o jogador
+    match /days/{day}/scores/{tag} {
+      allow list: if request.auth != null && request.query.limit <= 20;
+    }
+    match /purchases/{ref} {
+      allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    // plays (partidas enviadas) e o que não está aqui: ninguém lê nem escreve
+  }
+}

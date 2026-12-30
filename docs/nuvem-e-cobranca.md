@@ -1,32 +1,57 @@
 # Nuvem e cobrança: o que está pronto e como ligar
 
-Tudo aqui está **desligado** até você preencher `src/config.js`. Desligado, o jogo funciona como sempre, com o progresso no aparelho.
+A nuvem usa o **Firebase** e está **desligada** até você preencher `src/config.js`. Desligada, o jogo funciona como sempre, com o progresso no aparelho.
 
 ## O que já está no código
 
-| Parte | Onde | Situação |
-|---|---|---|
-| Salvar e juntar progresso entre aparelhos | `src/cloud.js`, `src/core/merge.js` | Testado com servidor simulado |
-| Banco de dados e permissões | `supabase/migrations/` | Regras de acesso testadas num Postgres local |
-| Placar do dia sem trapaça simples (o servidor refaz a partida) | `supabase/functions/placar` | Regra testada; a função nunca rodou num servidor real |
-| Apagar a própria conta | `supabase/functions/apagar-conta` | Escrita, ainda não executada |
-| Entrega de compras, sem duplicar | `src/shop.js`, tabela `purchases` | Testado; **falta a integração com o meio de pagamento e a tela da loja** |
+| Parte | Onde | Plano | Situação |
+|---|---|---|---|
+| Salvar e juntar progresso | `src/cloud.js`, `src/core/merge.js` | Grátis (Spark) | Testado nos emuladores |
+| Regras de acesso do banco | `firebase/firestore.rules` | Grátis | Testadas nos emuladores |
+| Apagar a própria conta | `src/cloud.js`, função `apagarConta` | Grátis; com funções, apaga também ranking e compras | Testado nos emuladores |
+| Ranking do dia (o servidor refaz a partida) | `firebase/functions`, função `placar` | **Blaze (com cartão)** | Testado nos emuladores |
+| Entrar com o Google | `src/platform.js` | Grátis | Nuvem testada nos emuladores; **falta instalar o complemento e testar num Android** |
+| Entrega de compras, sem duplicar | `src/shop.js`, coleção `purchases` | **Blaze** | Testado; **falta a integração com o pagamento e a tela da loja** |
 
-Nada disso rodou contra um projeto Supabase de verdade, porque ele ainda não existe.
+Nada disso rodou ainda num projeto Firebase de verdade, porque ele não existe.
 
-## Ligar a nuvem
+## Ligar o progresso na nuvem (plano grátis, sem cartão)
 
-1. Crie a conta e um projeto em [supabase.com](https://supabase.com), região São Paulo. O [plano gratuito](https://supabase.com/pricing) pausa após 1 semana sem uso; para lançar, o Pro custa a partir de US$ 25/mês.
-2. No computador, na pasta do jogo: `npx supabase login`, `npx supabase link`, `npx supabase db push` e `npx supabase functions deploy`. A CLI mudou na versão 3: confira cada comando com `--help`.
-3. Em **Authentication**, ligue *Anonymous sign-ins*. O limite padrão é de 30 entradas por hora por IP, e a documentação [recomenda CAPTCHA](https://supabase.com/docs/guides/auth/auth-anonymous) contra abuso. O jogo ainda não tem CAPTCHA: ligá-lo sem ajustar o código bloqueia a entrada.
-4. Confirme que o projeto usa chaves de assinatura JWT assimétricas. Com a chave antiga (HS256), [as funções recusam o jogador](https://supabase.com/docs/guides/functions/auth).
-5. Configure um serviço de e-mail próprio (SMTP). O padrão envia só [2 mensagens por hora](https://supabase.com/docs/guides/auth/auth-smtp) e, em projetos gratuitos novos, [não deixa editar o texto](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier).
-6. Nos modelos *Magic link* e *Change email address*, inclua `{{ .Token }}`: o jogo pede o código, não o link.
-7. Preencha `CLOUD.url` e `CLOUD.key` em `src/config.js` com a chave **publishable**. A chave **secret** nunca entra no jogo nem no repositório.
+1. Publique antes a política de privacidade e responda ao formulário de segurança de dados do Play Console.
+2. Crie o projeto em [console.firebase.google.com](https://console.firebase.google.com).
+3. Em **Authentication**, ligue o provedor *Anônimo*.
+4. Em **Firestore Database**, crie o banco `(default)` em `southamerica-east1` (São Paulo), no modo de produção. A região não muda depois.
+5. Na pasta do jogo: `npx firebase-tools login`, `npx firebase-tools use --add` e `npx firebase-tools deploy --only firestore:rules`.
+6. Em *Configurações do projeto*, registre um app da Web e copie `projectId` e `apiKey` para `CLOUD.project` e `CLOUD.key`. Essa chave é pública; os dados são protegidos pelas regras. O arquivo de **conta de serviço** nunca entra no repositório.
+
+## Entrar com o Google no Android
+
+Sem isso o jogo salva na nuvem, mas o jogador só leva o progresso a outro aparelho pelo código.
+
+1. Em **Authentication**, ligue o provedor *Google* e copie o ID do cliente **Web** para `CLOUD.google`.
+2. Registre o app Android `io.github.mariomarques01.magics` com o SHA-1 da sua chave **e** o da assinatura do Google Play (Play Console, *Integridade do app*). Sem o segundo, o login falha só na versão da loja.
+3. Instale o complemento: `npm i @capgo/capacitor-social-login`. Em `capacitor.config.json`, dentro de `plugins`, deixe só o Google, senão o SDK do Facebook vai junto:
+   `"SocialLogin": { "providers": { "google": true, "facebook": false, "apple": false, "twitter": false } }`
+4. `npx cap sync android` e teste num aparelho. O botão aparece em *Opções > Meu progresso*.
+
+## Ligar o ranking (plano Blaze, com cartão)
+
+1. Mude o projeto para o Blaze e crie um **alerta de orçamento**. Ele avisa, mas não corta o gasto; as funções têm limite de 3 cópias ao mesmo tempo (`maxInstances`).
+2. `npm --prefix firebase/functions install` e `npx firebase-tools deploy --only functions`.
+3. Mude `CLOUD.functions` para `true`.
 
 Depois de mudar regras do tabuleiro ou desafios, rode `npm run nuvem` e publique as funções de novo.
 
-Jogadores anônimos não são apagados sozinhos; a documentação traz um SQL de limpeza. Não apague quem tem compras.
+Jogadores anônimos não são apagados sozinhos. Ao limpar, não apague quem tem compras.
+
+## Testar sem projeto nem conta
+
+```
+npm --prefix firebase/functions install
+npx firebase-tools emulators:exec --project demo-magics "node firebase/teste.mjs"
+```
+
+A versão atual da ferramenta pede Java 25; com o Java 21, use `npx firebase-tools@14`.
 
 ## Cobrança: recomendação
 
@@ -47,7 +72,7 @@ Por que assim:
 ### Como a compra vai funcionar
 
 1. O jogador compra na loja.
-2. A loja avisa **o servidor**, que confere a assinatura e grava em `purchases` com situação `paid`.
+2. A loja avisa **o servidor**, que confere a assinatura e grava em `purchases/<loja>_<número do pedido>` com `uid`, `product` e `status: 'paid'`. O nome do documento impede que o mesmo pedido valha duas vezes.
 3. O jogo sincroniza e `credit()` entrega os itens uma única vez.
 
 O jogo nunca decide sozinho que uma compra foi paga. Reembolso marca `refunded`; hoje isso impede novas entregas, mas não retira itens já entregues.

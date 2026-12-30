@@ -1,0 +1,10 @@
+{
+  "firestore": { "rules": "firebase/firestore.rules", "location": "southamerica-east1" },
+  "functions": [{ "source": "firebase/functions", "codebase": "magics", "ignore": ["node_modules", ".git", "*.log"] }],
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8085 },
+    "functions": { "port": 5001 },
+    "ui": { "enabled": false }
+  }
+}

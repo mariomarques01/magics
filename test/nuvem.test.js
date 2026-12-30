@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as D from '../src/core/daily.js';
 import { evaluate } from '../src/core/bot.js';
-import { check, nameOf } from '../supabase/functions/_shared/regras.js';
-import { replay as served } from '../supabase/functions/_shared/jogo.js';
+import { check, nameOf } from '../firebase/functions/regras.js';
+import { replay as served } from '../firebase/functions/jogo.js';
+import { clean } from '../src/core/merge.js';
 import { credit } from '../src/shop.js';
 import { CLOUD } from '../src/config.js';
 
@@ -27,11 +28,11 @@ test('servidor: só aceita partida real, vencida e do dia', () => {
 });
 
 test('compras: cada uma é entregue uma única vez', () => {
-  const s = { boosters: { hammer: 0, wind: 0, tide: 0 } }, buy = [{ id: 1, product: 'bolsa' }, { id: 2, product: 'nada' }];
-  assert.equal(credit(s, buy), 1); assert.equal(credit(s, buy), 0); assert.deepEqual(s.boosters, { hammer: 3, wind: 3, tide: 3 }); assert.deepEqual(s.paid, [1]);
+  const s = { boosters: { hammer: 0, wind: 0, tide: 0 } }, buy = [{ id: 'play_GPA.1-2', product: 'bolsa' }, { id: 'x', product: 'nada' }];
+  assert.equal(credit(s, buy), 1); assert.equal(credit(s, buy), 0); assert.deepEqual(s.boosters, { hammer: 3, wind: 3, tide: 3 }); assert.deepEqual(s.paid, ['play_GPA.1-2']); assert.deepEqual(clean({ paid: ['play_GPA.1-2', 7, '<b>', {}] }).paid, ['play_GPA.1-2', 7]);
 });
 
 test('nenhuma chave secreta no código do jogo', () => {
-  assert.ok(!/service_role|sb_secret/.test(CLOUD.key));
-  for (const f of fs.readdirSync('src').filter((n) => n.endsWith('.js'))) assert.ok(!/sb_secret_\w{8}|sk_live_|APP_USR-/.test(fs.readFileSync('src/' + f, 'utf8')), f);
+  assert.ok(!CLOUD.key || /^AIza/.test(CLOUD.key));
+  for (const f of fs.readdirSync('src').filter((n) => n.endsWith('.js'))) assert.ok(!/BEGIN PRIVATE KEY|"private_key"|sk_live_|APP_USR-/.test(fs.readFileSync('src/' + f, 'utf8')), f);
 });

@@ -8,6 +8,7 @@ import { LEVELS, WORLDS, PER_WORLD, chapterOf, chapterStart, chapterEnd } from '
 import { dayKey, addDays, weekday, weekKey, weekLeft, dailyOf, dailyBoard, winDaily, streakNow, eventOf, addWeek, STEPS } from './core/daily.js';
 import { toCode, fromCode } from './core/merge.js';
 import * as cloud from './cloud.js';
+import { CLOUD } from './config.js';
 import * as os from './platform.js';
 import * as pwa from './pwa.js';
 import { earned } from './core/achievements.js';
@@ -105,21 +106,19 @@ async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toastTop(done); } catch { dialog(`<h2>Copie o texto</h2><textarea readonly>${text}</textarea><div class="row"><button class="btn" data-do="ok">Fechar</button></div>`, { ok: close }); $('#dialog textarea').select(); }
 }
 function progressDialog() {
-  dialog(`<h2>Meu progresso</h2><p>${cloud.on ? 'Seu progresso é salvo na nuvem. Vincule um e-mail para recuperá-lo em outro aparelho.' : 'O progresso fica neste aparelho. Guarde o código para levar a outro.'}</p>
-    ${cloud.on ? `<button class="tog" data-do="mail">${cloud.email() ? 'E-mail vinculado' : 'Vincular e-mail'}<i></i></button><button class="tog" data-do="del">Apagar dados da nuvem<i></i></button>` : ''}<button class="tog" data-do="out">Copiar código<i></i></button><button class="tog" data-do="in">Usar um código<i></i></button><button class="tog" data-do="rep">Copiar relatório de teste<i></i></button>
+  const canLink = cloud.on && os.hasGoogle(CLOUD.google);
+  dialog(`<h2>Meu progresso</h2><p>${cloud.on ? 'Seu progresso é salvo na nuvem. ' + (canLink ? 'Entre com o Google para recuperá-lo em outro aparelho.' : 'Para levar a outro aparelho, guarde o código.') : 'O progresso fica neste aparelho. Guarde o código para levar a outro.'}</p>
+    ${canLink ? `<button class="tog" data-do="mail">${cloud.email() ? 'Conta Google vinculada' : 'Entrar com o Google'}<i></i></button>` : ''}${cloud.on ? '<button class="tog" data-do="del">Apagar dados da nuvem<i></i></button>' : ''}<button class="tog" data-do="out">Copiar código<i></i></button><button class="tog" data-do="in">Usar um código<i></i></button><button class="tog" data-do="rep">Copiar relatório de teste<i></i></button>
     <div class="row"><button class="btn" data-do="ok">Voltar</button></div>`, {
-    out: () => copy(toCode(save), 'Código copiado.'), rep: () => copy(report(), 'Relatório copiado.'), ok: settings, mail: mailDialog,
-    del: () => dialog('<h2>Apagar da nuvem?</h2><p>Remove sua conta, pontuações e registro de compras do servidor. O progresso deste aparelho continua aqui.</p><p id="err"></p><div class="row"><button class="btn" data-do="no">Manter</button><button class="btn alt" data-do="yes">Apagar</button></div>', { no: progressDialog, yes: async () => { if (await cloud.erase()) { close(); toastTop('Dados apagados da nuvem.'); } else $('#err').textContent = 'Não foi possível agora. Tente de novo.'; } }),
+    out: () => copy(toCode(save), 'Código copiado.'), rep: () => copy(report(), 'Relatório copiado.'), ok: settings, mail: googleLink,
+    del: () => dialog('<h2>Apagar da nuvem?</h2><p>Remove sua conta, pontuações e registro de compras do servidor. O progresso deste aparelho continua aqui.</p><p id="err"></p><div class="row"><button class="btn" data-do="no">Manter</button><button class="btn alt" data-do="yes">Apagar</button></div>', { no: progressDialog, yes: async () => { let ok = await cloud.erase(); if (ok === 'login') { const t = await os.google(CLOUD.google); ok = !!t && await cloud.erase(t); } if (ok === true) { close(); toastTop('Dados apagados da nuvem.'); } else $('#err').textContent = 'Não foi possível agora. Tente de novo.'; } }),
     in: () => { dialog(`<h2>Usar um código</h2><p>Nada se perde: ficam os melhores resultados dos dois.</p><textarea placeholder="Cole aqui" aria-label="Código"></textarea><p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Usar</button></div>`, { no: progressDialog, go: () => { const s = fromCode($('#dialog textarea').value); if (!s) { $('#err').textContent = 'Código inválido. Confira se copiou inteiro.'; return; } absorb(s); persist(); close(); show(screen); toastTop('Progresso recuperado.'); } }); },
   });
 }
-function mailDialog() {
-  const field = (t, type) => `<input type="${type}" placeholder="${t}" aria-label="${t}" ${type === 'text' ? 'inputmode="numeric" autocomplete="one-time-code"' : 'autocomplete="email"'}>`, fail = (m) => { $('#err').textContent = m; };
-  dialog(`<h2>Vincular e-mail</h2><p>Enviamos um código para confirmar que o e-mail é seu.</p>${field('E-mail', 'email')}<p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Enviar</button></div>`, { no: progressDialog, go: async () => {
-    const mail = $('#dialog input').value.trim(); if (!/^\S+@\S+\.\S+$/.test(mail)) return fail('Confira o e-mail.');
-    const how = await cloud.sendCode(mail); if (!how) return fail('Não foi possível enviar agora. Tente de novo.');
-    dialog(`<h2>Digite o código</h2>${field('Código', 'text')}<p id="err"></p><div class="row"><button class="btn alt" data-do="no">Voltar</button><button class="btn" data-do="go">Confirmar</button></div>`, { no: mailDialog, go: async () => { if (await cloud.confirmCode(mail, $('#dialog input').value.trim(), how)) { close(); show(screen); toastTop('E-mail vinculado.'); } else fail('Código incorreto ou vencido.'); } });
-  } });
+async function googleLink() {
+  if (cloud.email()) return toastTop('Conta Google já vinculada.');
+  const token = await os.google(CLOUD.google); if (!token) return;
+  if (await cloud.linkGoogle(token)) { close(); show(screen); toastTop('Conta Google vinculada.'); } else toastTop('Não foi possível agora. Tente de novo.');
 }
 // medições para o teste com jogadores: desempenho e dificuldade, sem dados pessoais
 const perf = { ms: 16.7, worst: 0, drops: 0 };
@@ -183,8 +182,8 @@ function dailyDialog() {
 async function rankDialog(back) {
   const today = dayKey(), rows = Object.entries(save.daily.best).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const mine = rows.length ? `<ol class="rank">${rows.map(([k, v]) => `<li class="${k === today ? 'me' : ''}"><span>${k === today ? 'Hoje' : dateBR(k)}</span><b>${num(v)}</b></li>`).join('')}</ol>` : '<p>Vença o desafio do dia para marcar seu primeiro recorde.</p>';
-  const draw = (all) => dialog(`<h2>${cloud.on ? 'Ranking de hoje' : 'Seus recordes'}</h2>${all}${cloud.on ? `<p class="sub">Seus melhores dias</p>` : ''}${mine}<div class="row">${save.daily.best[today] ? '<button class="btn alt" data-do="share">Desafiar amigos</button>' : ''}<button class="btn" data-do="ok">Voltar</button></div>`, { ok: back, share: () => share(save.daily.best[today]) });
-  if (!cloud.on) return draw('');
+  const draw = (all) => dialog(`<h2>${cloud.ranked ? 'Ranking de hoje' : 'Seus recordes'}</h2>${all}${cloud.ranked ? `<p class="sub">Seus melhores dias</p>` : ''}${mine}<div class="row">${save.daily.best[today] ? '<button class="btn alt" data-do="share">Desafiar amigos</button>' : ''}<button class="btn" data-do="ok">Voltar</button></div>`, { ok: back, share: () => share(save.daily.best[today]) });
+  if (!cloud.ranked) return draw('');
   draw('<p id="top">Carregando…</p>'); const top = await cloud.top(today), el = $('#top'); if (!el) return;
   if (!top) { el.textContent = 'Sem conexão agora. Tente mais tarde.'; return; }
   if (!top.length) { el.textContent = 'Ninguém pontuou ainda. Seja o primeiro nome da lista!'; return; }
