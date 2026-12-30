@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-DSlPoDrt.js","./dist-DyKP_1uS.js"])))=>i.map(i=>d[i]);
+import{registerPlugin as e}from"./dist-DyKP_1uS.js";import{r}from"./index-Bafuzq5i.js";var n;{let e=n||={};e.Heavy=`HEAVY`,e.Medium=`MEDIUM`,e.Light=`LIGHT`}var t;{let e=t||={};e.Success=`SUCCESS`,e.Warning=`WARNING`,e.Error=`ERROR`}var i=e(`Haptics`,{web:()=>r(()=>import(`./web-DSlPoDrt.js`).then(e=>()=>new e.HapticsWeb),__vite__mapDeps([0,1]),import.meta.url)});export{i as Haptics,n as ImpactStyle,t as NotificationType};
