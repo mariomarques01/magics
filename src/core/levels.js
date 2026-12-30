@@ -4,7 +4,7 @@
 //  f  peça na névoa     r/R runa (1/2 camadas)   F  névoa sobre runa
 import { FIRE, WATER, EARTH, AIR } from './board.js';
 
-import { L } from './levelkit.js';
+import { L, TIGHT, tight } from './levelkit.js';
 import { MORE } from './levels2.js';
 import { BEYOND } from './levels3.js';
 
@@ -317,4 +317,7 @@ export const LEVELS = [
 LEVELS.push(...MORE, ...BEYOND);
 // as mecânicas entram aos poucos: poderes a partir da fase 4, peça radiante a partir da 8
 export const POWER_FROM = 3, RADIANT_FROM = 7;
+// o tutorial (três primeiras) fica como está; as que já eram as mais duras perdem só uma jogada
+const TOUGH = new Set([32, 34, 48, 55, 62, 95, 114, 127, 131]);
+LEVELS.forEach((lv, n) => { if (n > 2 && TIGHT < 1) lv.moves = TOUGH.has(n + 1) ? lv.moves - 1 : tight(lv.moves); });
 LEVELS.forEach((lv, n) => { lv.power = n >= POWER_FROM; lv.radiant = n >= RADIANT_FROM; });

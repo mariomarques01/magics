@@ -365,12 +365,14 @@ async function turn(it) {
   return ok;
 }
 const lightStar = (e, i) => setTimeout(() => { if (!e.isConnected || $('#veil').hidden) return; e.setAttribute('class', 'on'); play('star', i); }, 350 + i * 380); // janela já fechada: nem luz nem som
+const HOME = [2, 1, 3, 0]; // elemento de cada lugar: bosque, abismo, picos, vulcão
 async function win() {
   board.left = board.moves;
   // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
   const me = board; finishing = true;
-  for (let i = 0; i < 7; i++) view.at(i * 0.28, () => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.12 + Math.random() * 0.4), () => play('firework')));
-  const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); fx.confetti(r.W, r.H); return view.wait(1.3); });
+  const home = HOME[WORLDS[world].w], rise = (el, k, s) => { fx.triumph(el, view.px((board.w - 1) * k), view.py(board.h - 1.2), s); play('triumph', el); };
+  [0, 1, 2, 3].map((i) => (home + 1 + i) % 4).forEach((el, i) => view.at(i * 0.38, () => rise(el, [0.12, 0.88, 0.36, 0.64][i], view.cs)));
+  const announced = view.wait(2).then(() => { banner('Fase vencida!', '#2c7a12'); play('win'); rise(home, 0.5, view.cs * 1.5); fx.drift(home, r.W, r.H); return view.wait(1.3); });
   await Promise.all([runPhases(board.finale()), announced]);
   finishing = false; if (board !== me) return;
   if (day) return winDay();
@@ -379,7 +381,7 @@ async function win() {
   save.stars[level] = Math.max(save.stars[level] || 0, got); save.best[level] = Math.max(save.best[level] || 0, board.score);
   let gift = '';
   if (first) { const k = ['hammer', 'wind', 'tide'][level % 3]; save.boosters[k]++; gift = `<p class="gift"><img src="${icons['t_' + k]}" alt="">Você ganhou 1 ${TOOL[k]}!</p>`; }
-  gift += evGift; save.streak = (save.streak || 0) + 1; persist(); fx.confetti(r.W, r.H); for (let i = 0; i < 6; i++) fx.later(() => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.1 + Math.random() * 0.4)), i * 260);
+  gift += evGift; save.streak = (save.streak || 0) + 1; persist(); fx.drift(home, r.W, r.H);
   const lastLv = level === LEVELS.length - 1;
   dialog(`<h2>Fase ${level + 1} vencida!</h2><div class="dstars">${star(0).repeat(3)}</div><div class="total">${board.score.toLocaleString('pt-BR')}</div><p>${lastLv ? 'Você dominou os quatro elementos!' : `Recorde: ${save.best[level].toLocaleString('pt-BR')}`}</p>${gift}
     <div class="row"><button class="btn alt" data-do="map">Mapa</button>${lastLv ? '' : '<button class="btn" data-do="next">Próxima</button>'}</div>`, {

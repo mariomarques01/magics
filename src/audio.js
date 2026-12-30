@@ -160,7 +160,8 @@ const S = {
   collect: () => hit('ping', { semi: tuned(3 + Math.floor(Math.random() * 3)) - 12, vol: 0.15, pan: -0.2 }),
   relic: () => { dip(0.5); for (let i = 0; i < 9; i++) hit('harp', { semi: tuned(i), vol: 0.34, at: i * 0.05 }); hit('bell', { semi: tuned(3), vol: 0.4, at: 0.42 }); },
   star: (i = 0) => { hit('bell', { semi: tuned(3 + i), vol: 0.45 }); hit('mallet', { semi: tuned(3 + i), vol: 0.4 }); hit('ping', { semi: tuned(4 + i) - 12, vol: 0.22, at: 0.07 }); },
-  firework: () => { hit('boom', { vol: 0.2, semi: 8, vary: 3 }); hit('fire2', { vol: 0.2, semi: 5, vary: 4, at: 0.05, pan: Math.random() * 1.4 - 0.7 }); },
+  // vitória: cada elemento irrompe com o próprio som
+  triumph: (el) => { hit('boom', { vol: 0.35, semi: 3, vary: 1 }); element(el, 0.75); },
   win: () => {
     dip(0.12, 1.6); const r = song().root + (song().root < -10 ? 12 : 0), seq = [[0, 0], [0.14, 4], [0.28, 7], [0.42, 12], [0.7, 7], [0.84, 12], [0.98, 16]];
     for (const [t, n] of seq) { hit('mallet', { semi: r + n, vol: 0.55, at: t }); hit('harp', { semi: r + n - 12, vol: 0.4, at: t }); }

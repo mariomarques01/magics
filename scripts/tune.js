@@ -3,7 +3,8 @@
 //   npm run tune -- --ate=8 -> só as 8 primeiras fases
 //   npm run tune -- --write -> regrava src/core/levels.js
 import fs from 'node:fs';
-import { LEVELS } from '../src/core/levels.js';
+process.env.TIGHT = 1; // mede sem o aperto geral (src/core/levelkit.js)
+const { LEVELS } = await import('../src/core/levels.js');
 import { autoplay } from '../src/core/bot.js';
 
 const upto = +(process.argv.find((a) => a.startsWith('--ate='))?.slice(6) ?? 99); // --ate=8: só as 8 primeiras

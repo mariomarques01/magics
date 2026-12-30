@@ -1049,9 +1049,12 @@ var Board = class {
 		}
 	}
 };
+// src/core/levelkit.js
+var TIGHT = +(globalThis.process?.env?.TIGHT ?? .9);
+var tight = (moves) => Math.round(moves * TIGHT);
 // src/core/dailies.js
 var D = (moves, goals, stars, map) => ({
-	moves,
+	moves: tight(moves),
 	goals,
 	stars,
 	map: map.split(" "),

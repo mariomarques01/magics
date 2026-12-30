@@ -1,5 +1,6 @@
 // Desafios diários, gerados por scripts/desafios.js. A ordem é a semana: segunda a domingo.
-const D = (moves, goals, stars, map) => ({ moves, goals, stars, map: map.split(' '), power: true, radiant: true });
+import { tight } from './levelkit.js';
+const D = (moves, goals, stars, map) => ({ moves: tight(moves), goals, stars, map: map.split(' '), power: true, radiant: true });
 export const DAILY = [
   D(18, [["stone"], ["fire", 45], ["earth", 40]], [4500, 10500, 15500], '##....## ........ ...aa... ...aa... ...aa... ...aa... ...aa... ##.aa.##'),
   D(15, [["ice"], ["air", 25], ["water", 35]], [4000, 8500, 13000], '##....## #......# ........ ........ .11..11. .11..11. #......# ##....##'),

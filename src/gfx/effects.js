@@ -19,7 +19,7 @@ const MAT_C = [[1, 0.42, 0.08], [0.5, 0.76, 1], [0.62, 0.9, 0.3], [0.6, 0.3, 1]]
 const MAX = 2400;
 
 export class Effects {
-  constructor(r) { this.r = r; this.p = []; this.density = 1; this.shakeAmt = 0; this.amb = 0; this.forms = [0, 0, 0, 0]; this.comets = []; this.lights = []; this.frags = []; this.shade = 0; this.queue = []; this.rockets = []; this.kx = this.ky = this.st = this.dusk = 0; this.eventT = 5; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  constructor(r) { this.r = r; this.p = []; this.density = 1; this.shakeAmt = 0; this.amb = 0; this.forms = [0, 0, 0, 0]; this.comets = []; this.lights = []; this.frags = []; this.shade = 0; this.queue = []; this.kx = this.ky = this.st = 0; this.eventT = 5; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
   emit(o) {
     if (this.p.length >= MAX) return;
@@ -31,8 +31,8 @@ export class Effects {
   // clarão que ilumina as peças em volta
   // troca de tela ou de partida: nada da anterior continua no ar, nem o que ainda ia sair
   clear() {
-    this.p = []; this.comets = []; this.lights = []; this.frags = []; this.queue = []; this.rockets = []; this.shade = this.dusk = this.shakeAmt = this.kx = this.ky = 0;
-    const r = this.r; r.fx = []; r.waves = []; r.night = r.zoom = r.chroma = 0; r.flash = [1, 1, 1, 0]; r.edge = [1, 1, 1, 0];
+    this.p = []; this.comets = []; this.lights = []; this.frags = []; this.queue = []; this.shade = this.shakeAmt = this.kx = this.ky = 0;
+    const r = this.r; r.fx = []; r.waves = []; r.zoom = r.chroma = 0; r.flash = [1, 1, 1, 0]; r.edge = [1, 1, 1, 0];
   }
   light(x, y, c, r, a = 1, life = 0.45) { if (this.lights.length < 24) this.lights.push({ x, y, c, r, a, t: 0, life }); }
   // luz recebida num ponto do tabuleiro (r, g, b); com `shade` o resto escurece e o golpe se destaca
@@ -422,29 +422,33 @@ export class Effects {
     else if (kind === 'fog') this.many(9 * n, (i) => { const a = i * 0.7; return { x, y, vx: Math.cos(a) * 3 * s, vy: Math.sin(a) * 3 * s, drag: 2, k: PT.smoke, c: [0.85, 0.8, 0.96], s0: 0.7 * s, s1: 1.4 * s, life: 0.7, a: 0.5, swirl: 4 }; });
   }
   rune(x, y, s) { this.many(8, () => ({ x: x + R(-0.45, 0.45) * s, y: y + R(-0.45, 0.45) * s, vy: R(-2.6, -0.8) * s, k: PT.star, c: [1, 0.82, 0.35], s0: R(0.2, 0.5) * s, life: R(0.5, 1), glow: true, drag: 0.5 })); this.glow(x, y, [1, 0.75, 0.3], 1.8 * s, 0.4, 0.7); }
-  confetti(w, h) {
-    this.many(90, (i) => ({ x: R(0, w), y: R(-0.35, 0) * h, vx: R(-40, 40), vy: R(80, 240), g: 90, drag: 0.4, k: i % 4 ? PT.paper : PT.leaf, c: PAL[4][i % 4], s0: R(9, 17), s1: 9, life: R(2.4, 4), rot: R(0, 6), vr: R(-7, 7), swirl: R(-1.5, 1.5) }));
-  }
-  // fogos: o foguete sobe riscando o céu e abre em esfera, anel duplo ou chorão
-  firework(x, y, boom) { this.dusk = 1.9; this.rockets.push({ x0: x + R(-60, 60), y0: this.r.H + 20, x1: x, y1: y, t: 0, dur: R(0.42, 0.58), c: pick(PAL[4]), boom }); }
-  fly(dt) {
-    this.dusk -= dt; this.r.night += ((this.dusk > 0 ? 0.5 : 0) - this.r.night) * Math.min(1, dt * 3.2); // anoitece para os fogos aparecerem
-    for (const o of this.rockets) {
-      o.t += dt; const k = Math.min(1, o.t / o.dur), e = 1 - (1 - k) ** 2, x = o.x0 + (o.x1 - o.x0) * e, y = o.y0 + (o.y1 - o.y0) * e;
-      this.emit({ x, y, c: [1, 0.95, 0.8], s0: 20, s1: 3, life: 0.2, glow: true, a: 0.9 });
-      this.many(2, () => ({ x: x + R(-3, 3), y: y + R(0, 14), vx: R(-22, 22), vy: R(40, 130), g: 90, k: PT.dot, c: [1, 0.85, 0.5], c1: o.c, s0: R(3, 7), s1: 0, life: R(0.3, 0.6), glow: true }));
-      if (k === 1) { o.dead = true; o.boom?.(); this.burst(x, y, o.c); }
+  // vitória: o elemento irrompe do chão com a própria matéria (nada de fogos de artifício nem confete de papel)
+  triumph(el, x, y, s) {
+    const c = this.hues[el], up = (v0, v1, side = 2.4) => ({ x: x + R(-0.5, 0.5) * s, y, vx: R(-side, side) * s, vy: -R(v0, v1) * s, delay: R(0, 0.45), rot: R(0, 6), vr: R(-8, 8) });
+    this.r.addFx({ kind: 'burst', el: this.sig(el), x, y: y - 1.6 * s, w: 5.6 * s, h: 5.6 * s, dur: 1.4, e0: 1, color: c }); this.matter(el, x, y - 1.2 * s, 5 * s, { dur: 1.2 });
+    this.light(x, y - s, c, 6 * s, 1.5, 0.9); this.shock(x, y, c, 5.5 * s, 0.7); this.mark(el, x, y, 4 * s, 1.8); this.linger(el, x, y, s, 1.6, 12); this.kick(0, -6); this.shake(6); this.r.wave(x, y, 9, 560, 0.7);
+    if (this.gem(el)) this.many(34, () => ({ ...up(5, 15), k: PT.ice, c: pick(this.pal(el)), s0: R(0.16, 0.44) * s, s1: 0.06 * s, life: R(0.8, 1.5), g: 13 * s }));
+    else if (this.mat && el) { this.popMat(el, x, y, s, 2); this.many(30, () => ({ ...up(6, 15), ...(el === 3 ? { k: PT.ice, c: pick([[0.72, 0.45, 1], [0.95, 0.85, 1], [0.48, 0.2, 0.85]]), s0: R(0.16, 0.42) * s, s1: 0.06 * s, g: 13 * s } : this.bit(el, s * 1.2)), life: R(0.7, 1.3) })); }
+    else if (el === 0) { this.many(46, () => ({ ...up(5, 13, 1.1), drag: 1, k: PT.flame, c: [1, 0.75, 0.25], c1: [0.9, 0.1, 0], s0: R(0.5, 1.1) * s, s1: 0.15 * s, life: R(0.6, 1.2), glow: true, a: 0.45 })); this.many(26, () => ({ ...up(3, 11, 3), drag: 0.8, k: PT.dot, c: [1, 0.85, 0.4], c1: [1, 0.2, 0], s0: R(0.06, 0.14) * s, s1: 0, life: R(1, 2), glow: true, swirl: R(-2, 2) })); } // labareda e brasas
+    else if (el === 1 && this.forms[1] === 1) this.many(44, (i) => ({ ...up(5, 14), k: i % 3 ? PT.ice : PT.dot, c: pick([[0.7, 0.92, 1], [1, 1, 1], [0.35, 0.7, 1]]), s0: (i % 3 ? R(0.16, 0.46) : R(0.06, 0.15)) * s, s1: 0.05 * s, life: R(0.8, 1.5), g: (i % 3 ? 13 : 5) * s })); // lascas de gelo e neve
+    else if (el === 1) this.many(64, () => ({ ...up(7, 16, 2.6), k: Math.random() < 0.8 ? PT.drop : PT.bubble, align: true, c: pick(PAL[1]), s0: R(0.14, 0.44) * s, s1: 0.07 * s, life: R(0.8, 1.5), g: 15 * s, vr: 0 })); // gêiser
+    else if (el === 2) { this.many(32, () => ({ ...up(6, 15), k: pick([PT.shard, PT.shard2]), c: pick(PAL[2]), s0: R(0.18, 0.5) * s, s1: 0.12 * s, life: R(0.8, 1.4), g: 19 * s })); this.many(26, () => ({ ...up(4, 11, 3.4), k: PT.leaf, c: pick([[0.5, 0.9, 0.2], [0.8, 1, 0.35], [0.2, 0.65, 0.2]]), s0: R(0.2, 0.42) * s, s1: 0.16 * s, life: R(1.2, 2.2), g: 3 * s, drag: 1.5, swirl: R(-3, 3) })); } // rocha e folhas
+    else { // redemoinho; na tempestade, raios descem até ele
+      this.gust(x, y - 1.5 * s, 5.5 * s, 1.2); this.many(44, (i) => { const a = i * 0.55, q = 0.4 + i * 0.045; return { ...up(3, 9, 1), x: x + Math.cos(a) * q * s, vx: -Math.sin(a) * 6 * s, drag: 0.7, swirl: 4, k: i % 2 ? PT.feather : PT.wisp, c: pick(PAL[3]), s0: R(0.25, 0.6) * s, life: R(0.9, 1.7), a: 0.6 }; });
+      if (this.forms[3] === 1) for (let i = 0; i < 3; i++) this.later(() => this.bolt(x + R(-2, 2) * s, y - 8 * s, x + R(-0.6, 0.6) * s, y, s * 1.2, [0.8, 0.7, 1]), i * 190);
     }
-    this.rockets = this.rockets.filter((o) => !o.dead);
   }
-  burst(x, y, c) {
-    const u = Math.min(1.7, Math.max(0.9, Math.min(this.r.W, this.r.H) / 430)), kind = Math.floor(R(0, 3)), c2 = pick(PAL[4]), white = [1, 1, 1];
-    this.glow(x, y, c, 150 * u, 0.35, 0.55); this.glow(x, y, white, 60 * u, 0.16, 0.9); this.light(x, y, c, 260 * u, 1, 0.6);
-    const ray = (a, v, o) => ({ x, y, vx: Math.cos(a) * v * u, vy: Math.sin(a) * v * u, g: 120 * u, drag: 1.9, k: PT.spark, align: true, c: c.map((v) => 0.45 + v * 0.55), c1: c, s0: R(30, 48) * u, s1: 14 * u, life: R(1, 1.5), glow: true, ...o });
-    if (kind === 0) { this.many(46, (i, n) => ray((i / n) * 6.283, R(210, 330))); this.many(22, (i, n) => ray((i / n) * 6.283, R(70, 170), { c1: c2 })); }
-    else if (kind === 1) { const q = R(0, 3.14), C = Math.cos(q), S = Math.sin(q); for (const [v, w, col] of [[330, 0.42, c], [190, 1, c2]]) this.many(34, (i, n) => { const a = (i / n) * 6.283, X = Math.cos(a) * v * u, Y = Math.sin(a) * v * w * u; return ray(0, 0, { vx: X * C - Y * S, vy: X * S + Y * C, c1: col, s0: 36 * u }); }); }
-    else this.many(52, () => ray(R(0, 6.283), R(90, 300), { c1: [1, 0.72, 0.25], g: 190 * u, drag: 1.5, life: R(1.3, 2.1), s0: R(34, 54) * u })); // chorão dourado
-    this.many(30, () => { const a = R(0, 6.283), v = R(60, 250) * u; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 90 * u, drag: 1.7, k: PT.star, c: white, c1: c2, s0: R(16, 34) * u, s1: 0, fadeIn: 0.6, life: R(1, 1.8), glow: true, vr: R(-5, 5) }; }); // cintilam por último
+  // depois da vitória a matéria dos elementos fica no ar: brasas sobem, gotas ou neve e folhas caem, plumas vagam
+  drift(main, w, h) {
+    const soft = (o) => ({ x: R(0, w), y: R(-0.3, 0.1) * h, vx: R(-30, 30), vy: R(60, 170), drag: 0.3, life: R(2.4, 4), rot: R(0, 6), vr: R(-3, 3), swirl: R(-1.2, 1.2), fadeIn: 0.1, ...o });
+    this.many(80, (i) => {
+      const el = i % 2 ? main : (i >> 1) % 4, cut = this.gem(el) || (this.mat && el % 2) || (el === 1 && this.forms[1] === 1 && i % 3 === 0);
+      if (cut) return soft({ k: PT.ice, c: el === 1 ? [0.8, 0.93, 1] : this.hues[el], s0: R(5, 11), s1: 4, g: 40 });
+      if (el === 0) return soft({ y: h * R(0.85, 1.1), vy: -R(110, 260), k: PT.dot, c: [1, 0.85, 0.4], c1: [1, 0.2, 0], s0: R(4, 9), s1: 0, glow: true });
+      if (el === 1) return this.forms[1] === 1 ? soft({ k: PT.dot, c: [0.92, 0.97, 1], s0: R(4, 8), s1: 3 }) : soft({ vx: 0, vy: R(220, 420), g: 120, k: PT.drop, align: true, swirl: 0, vr: 0, c: pick(PAL[1]), s0: R(8, 15), s1: 7, life: R(1.6, 2.6) });
+      if (el === 2) return soft({ k: PT.leaf, c: pick([[0.5, 0.9, 0.2], [0.8, 1, 0.35], [0.2, 0.65, 0.2]]), s0: R(11, 19), s1: 10 });
+      return soft({ vx: R(-90, 90), k: PT.feather, c: pick([[1, 1, 1], [0.82, 0.74, 1]]), s0: R(12, 21), s1: 11 });
+    });
   }
 
   // acontecimentos do cenário, de tempos em tempos
@@ -472,7 +476,6 @@ export class Effects {
 
   update(dt) {
     if (this.queue.length) { const due = this.queue; this.queue = []; for (const k of due) if ((k.t -= dt) <= 0) k.fn(); else this.queue.push(k); }
-    this.fly(dt);
     for (const c of this.comets) {
       c.t += dt; if (c.t < 0) continue;
       const k = Math.min(1, c.t / c.dur), e = k * k * (3 - 2 * k), a = (1 - e) ** 2, b = 2 * e * (1 - e), d = e * e;

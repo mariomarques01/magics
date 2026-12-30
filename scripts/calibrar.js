@@ -4,8 +4,9 @@
 // Primeiro aumenta os objetivos em número; só então corta jogadas, para a partida não ficar curta demais.
 import fs from 'node:fs';
 import { isMainThread, Worker, parentPort, workerData } from 'node:worker_threads';
-import { LEVELS } from '../src/core/levels.js';
-import { DAILY } from '../src/core/dailies.js';
+process.env.TIGHT = 1; // mede sem o aperto geral (src/core/levelkit.js)
+const { LEVELS } = await import('../src/core/levels.js');
+const { DAILY } = await import('../src/core/dailies.js');
 import { autoplay } from '../src/core/bot.js';
 
 const NOVAS = process.argv.includes('--novas') || workerData?.novas; // só as fases 101 em diante

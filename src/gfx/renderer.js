@@ -74,7 +74,7 @@ export class Renderer {
     this.quality = 1; this.light = false; this.need = new Set(); this.time = 0; this.frame = 0;
     this.shakeX = 0; this.shakeY = 0;
     this.waves = []; this.fx = []; this.forms = [0, 0, 0, 0]; this.zoom = 0; this.edge = [1, 1, 1, 0];
-    this.flash = [1, 1, 1, 0]; this.dim = 0; this.night = 0; this.chroma = 0;
+    this.flash = [1, 1, 1, 0]; this.dim = 0; this.chroma = 0;
     this.bg = { a: 0, b: 0, m: 0, na: 0, nb: 0, scroll: 0 }; // cenário e hora do dia, de → para
     this.memo = new Map(); this.lost = false;
   }
@@ -350,7 +350,6 @@ export class Renderer {
       comp(); for (const f of crisp) if (under(f)) this.drawFx(f, this.scene);
       for (const f of crisp) if (!under(f)) this.drawFx(f, this.scene);
     }
-    if (this.night > 0.01) { const k = 1 - this.night, u = this.use(this.copyP); gl.blendColor(k, k, k * 0.96 + 0.04, 1); gl.blendFunc(gl.ZERO, gl.CONSTANT_COLOR); this.bind(this.bgT.tex); gl.uniform1i(u.X, 0); this.full(u); } // escurece tudo menos a luz
     batch(this.partG, this.partTex, 'glow');
     gl.disable(gl.BLEND);
 

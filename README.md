@@ -31,6 +31,7 @@ No teclado, 1 a 4 escolhem o poder; no controle, RB alterna entre os prontos. Ca
 
 ### Capítulos, desafio do dia e evento
 
+- Todas as partidas depois do tutorial têm 10% menos jogadas que a calibragem (`TIGHT`, em `src/core/levelkit.js`).
 - Depois de 3 derrotas na mesma fase, o jogador recebe +3 jogadas; depois de 6, +5.
 - **Desafio do dia**: tabuleiro definido pela data, igual para todos, sem ferramentas. Dias seguidos rendem prêmios.
 - **Evento da semana**: um elemento por semana; cada peça dele destruída vale um ponto.
