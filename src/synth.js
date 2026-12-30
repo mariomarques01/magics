@@ -113,6 +113,12 @@ export const SOUNDS = {
   taiko: wrap(1, (o) => { boomBody(o, 0, 0.8, 74, 0.2); hiss(o, { dur: 0.12, f: 700, amp: 0.7, env: decay(0.025, 0.001) }); }),
   rim: wrap(0.2, (o) => { modal(o, 1250, [[1, 0.5, 0.025], [2.7, 0.3, 0.012]]); }),
 
+  // ---- materiais: brasa que estala, aço que retine, madeira que racha e ametista que tilinta
+  fire3: wrap(1.1, (o) => { blaze(o, 0, 0.7, 0.6, 26); rubble(o, 0.01, 0.5, 14, 0.55, [0.2, 0.7]); embers(o, 0.05, 0.9, 22, 0.7); boomBody(o, 0, 0.35, 62, 0.1); }),
+  water3: wrap(1.4, (o) => { hiss(o, { dur: 0.03, f: 4200, amp: 1, env: decay(0.005, 0.0002), mode: 'hp' }); for (const [at, f, a] of [[0, 610, 0.8], [0.05, 930, 0.45], [0.13, 1390, 0.28]]) modal(o, f, [[1, 0.3, 0.2], [1.51, 0.24, 0.26], [2.32, 0.2, 0.17], [3.17, 0.14, 0.12], [4.46, 0.1, 0.07], [6.1, 0.06, 0.04]], { at, amp: a, pan: R(-0.5, 0.5) }); hiss(o, { at: 0.02, dur: 0.5, f: 6800, q: 0.9, amp: 0.28, env: mul(decay(0.13, 0.01), flut(120, 0.1, 1.3)) }); boomBody(o, 0, 0.3, 80, 0.07); }),
+  earth3: wrap(1, (o) => { for (const [at, a] of [[0, 1], [0.035, 0.7], [0.09, 0.5]]) { snap(o, at, a); modal(o, R(240, 330), [[1, 0.5, 0.05], [2.4, 0.3, 0.03], [4.1, 0.16, 0.018]], { at, amp: a, pan: R(-0.4, 0.4) }); } embers(o, 0.02, 0.5, 26, 0.8); hiss(o, { at: 0.12, dur: 0.6, f: 3600, q: 0.5, amp: 0.2, env: mul(decay(0.2, 0.08), flut(45, 0.1, 1.2)) }); boomBody(o, 0, 0.4, 70, 0.08); }),
+  air3: wrap(1.5, (o) => { hiss(o, { dur: 0.03, f: 6000, amp: 0.7, env: decay(0.006, 0.0003), mode: 'hp' }); modal(o, 880, CRYSTAL, { amp: 0.5 }); for (let i = 0; i < 12; i++) { const u = rnd() ** 1.4; modal(o, 880 * [1, 1.5, 2, 2.5, 3, 4][i % 6], [[1, 0.2, 0.2], [2.76, 0.08, 0.09]], { at: 0.02 + u * 0.45, amp: 1 - u * 0.7, pan: R(-0.8, 0.8) }); } }),
+
   // ---- fogo
   fire0: wrap(1, (o) => { blaze(o, 0, 0.9, 0.9, 12); }),
   fire1: wrap(1.3, (o) => { blaze(o, 0, 1, 0.75, 5); chord(o, 440, [0, 7, 12], (q, f, t) => sine(q, { at: t, f, amp: 0.1, dec: 0.32, a: 0.09, pan: R(-0.5, 0.5) }), 0.02); boomBody(o, 0, 0.35, 70, 0.14); }),

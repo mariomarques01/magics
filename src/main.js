@@ -31,7 +31,7 @@ const formIcons = [0, 1, 2, 3].map((f) => { r.setForms([f, f, f, f]); return ELE
 const NAME = { fire: 'Fogo', water: 'Água', earth: 'Terra', air: 'Ar', ice: 'Gelo', stone: 'Pedra', lava: 'Lava', fog: 'Névoa', rune: 'Runa', relic: 'Relíquia', seal: 'Selo' };
 const EVN = { ...NAME };
 let forms = [0, 0, 0, 0];
-function setForms(f) { forms = f; r.setForms(f); fx.forms = kinOf(f); fx.mat = isMat(f); setSoundForms(fx.forms); const N = namesOf(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; NAME[k] = N[e]; }); }
+function setForms(f) { forms = f; r.setForms(f); fx.forms = kinOf(f); fx.mat = isMat(f); setSoundForms(f); const N = namesOf(f); ELEMENTS.forEach((k, e) => { icons[k] = formIcons[f[e]][e]; NAME[k] = N[e]; }); }
 setForms(forms);
 // ferramentas e cenas do mapa usam os mesmos objetos do jogo, em tamanho grande
 for (const [k, n, f] of STILLS) { icons['t_' + k] = r.still(n, 176, f); document.querySelector(`[data-boost=${k}] img`).src = icons['t_' + k]; }

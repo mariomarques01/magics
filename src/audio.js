@@ -8,7 +8,7 @@ const raw = {}, bufs = {}, last = {};
 
 // Prepara as amostras aos poucos, sem travar a abertura do jogo
 // os sons mais repetidos ganham uma segunda gravação, para não soarem idênticos
-const TWICE = new Set(['fire0', 'fire1', 'fire2', 'water0', 'water1', 'water2', 'earth0', 'earth1', 'earth2', 'air0', 'air1', 'air2', 'crackIce', 'crackStone']);
+const TWICE = new Set(['fire3', 'water3', 'earth3', 'air3', 'fire0', 'fire1', 'fire2', 'water0', 'water1', 'water2', 'earth0', 'earth1', 'earth2', 'air0', 'air1', 'air2', 'crackIce', 'crackStone']);
 const queue = [...Object.keys(SOUNDS).filter((n) => !n.startsWith('amb')), 'amb0', ...[...TWICE].map((n) => n + '~2'), 'amb1', 'amb2', 'amb3'];
 // numa linha separada, para não disputar com o desenho da tela; sem ela, aos poucos aqui mesmo
 export function prepare(each) {
@@ -116,11 +116,13 @@ function schedule() {
 // ---------------------------------------------------------------- jogo
 const EL = ['fire', 'water', 'earth', 'air'];
 // sons com altura definida são transpostos para a nota do acorde do momento
-const TONAL = new Set(['fire1', 'fire2', 'earth1', 'earth2', 'air2']);
+const TONAL = new Set(['fire1', 'fire2', 'earth1', 'earth2', 'air2', 'air3']);
 const element = (el, vol, at = 0) => {
   if (el > 3) return; const n = EL[el] + forms[el], key = ((((tuned(0) + 6) % 12) + 12) % 12) - 6;
   hit(n, TONAL.has(n) ? { vol, at, semi: key } : { vol, at, vary: 0.8 });
 };
+// a varredura de aço, madeira e ametista não tem água, terra nem vento: só o próprio material, mais encorpado
+const sweep = (el, o) => { if (forms[0] === 3 && el > 0 && el < 4) { hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.8, semi: (o.semi ?? 0) - 4 }); hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.55, semi: 2, at: (o.at ?? 0) + 0.12 }); } else hit('beam' + el, o); };
 const S = {
   swap: () => hit('swap', { vol: 0.2, vary: 0.5 }),
   bad: () => hit('bad', { vol: 0.3 }),
@@ -134,21 +136,21 @@ const S = {
     if (chain > 2) hit('boom', { vol: 0.16 + chain * 0.03, semi: 5 });
     element(el, Math.min(0.5 + chain * 0.05, 0.75)); // a matéria vem na frente das notas
   },
-  beam: (el) => { dip(0.4); heat = Math.min(1, heat + 0.3); hit('beam' + el, { vol: 0.85, vary: 0.8 }); element(el, 0.4); hit('bell', { semi: tuned(4), vol: 0.09, at: 0.05 }); },
-  boom: (el) => { dip(0.2, 0.6); heat = Math.min(1, heat + 0.4); hit('boom', { vol: 0.95, vary: 0.8 }); element(el, 0.8); if (el < 4) hit('beam' + el, { vol: 0.4, at: 0.06, semi: -2 }); },
+  beam: (el) => { dip(0.4); heat = Math.min(1, heat + 0.3); sweep(el, { vol: 0.85, vary: 0.8 }); element(el, 0.4); hit('bell', { semi: tuned(4), vol: 0.09, at: 0.05 }); },
+  boom: (el) => { dip(0.2, 0.6); heat = Math.min(1, heat + 0.4); hit('boom', { vol: 0.95, vary: 0.8 }); element(el, 0.8); if (el < 4) sweep(el, { vol: 0.4, at: 0.06, semi: -2 }); },
   prism: () => { dip(0.4, 0.8); heat = 1; hit('riser', { vol: 0.4 }); for (let i = 0; i < 10; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i), vol: 0.3, at: i * 0.055, pan: i % 2 ? 0.5 : -0.5 }); },
   // suprema: nasce com um acorde que sobe (soft) ou é solta, com carga e golpe
   supreme: (el, soft) => {
     dip(soft ? 0.4 : 0.1, soft ? 0.7 : 1.5); heat = 1; hit('riser', { vol: soft ? 0.25 : 0.5, semi: soft ? 7 : 2 }); for (let i = 0; i < 7; i++) hit(i % 2 ? 'bell' : 'harp', { semi: tuned(i + (soft ? 2 : 0)), vol: 0.3, at: i * 0.05, pan: i % 2 ? 0.5 : -0.5 });
     if (soft) { element(el, 0.5, 0.3); return; }
-    hit('boom', { vol: 1, semi: -5, at: 0.42 }); hit('taiko', { vol: 0.8, at: 0.42 }); hit('beam' + el, { vol: 0.9, semi: -3, at: 0.42 }); element(el, 0.95, 0.44); hit('boom', { vol: 0.5, at: 0.72 });
+    hit('boom', { vol: 1, semi: -5, at: 0.42 }); hit('taiko', { vol: 0.8, at: 0.42 }); sweep(el, { vol: 0.9, semi: -3, at: 0.42 }); element(el, 0.95, 0.44); hit('boom', { vol: 0.5, at: 0.72 });
   },
   fusion: (a, b) => { dip(0.15, 0.8); hit('riser', { vol: 0.25, semi: 7 }); element(a, 0.9); element(b, 0.9, 0.07); [0, 1, 2, 3].forEach((i) => hit('bell', { semi: tuned(i), vol: 0.22, at: 0.04 })); },
   // reações do chão vivo
   // essência em voo, golpe da essência, poder solto e peça radiante
   fly: (el) => { hit('swap', { vol: 0.5, semi: 5 }); hit('beam3', { vol: 0.3, semi: 6 }); element(el, 0.35, 0.05); [0, 1, 2].forEach((i) => hit('harp', { semi: tuned(2 + i), vol: 0.2, at: i * 0.07 })); },
   hitSpirit: (el) => { hit('boom', { vol: 0.4, semi: 5, vary: 1 }); element(el, 0.7); hit('bell', { semi: tuned(4), vol: 0.16 }); },
-  power: (el) => { dip(0.15, 0.9); heat = 1; hit('beam' + el, { vol: 0.8, semi: -4 }); hit('riser', { vol: 0.3, semi: 9 }); element(el, 0.8); hit('taiko', { vol: 0.6, at: 0.3 }); },
+  power: (el) => { dip(0.15, 0.9); heat = 1; sweep(el, { vol: 0.8, semi: -4 }); hit('riser', { vol: 0.3, semi: 9 }); element(el, 0.8); hit('taiko', { vol: 0.6, at: 0.3 }); },
   ready: (el) => { element(el, 0.4); [0, 2, 4].forEach((n, i) => hit('bell', { semi: tuned(n), vol: 0.26, at: i * 0.07 })); },
   radiant: () => { [0, 1, 2, 3].forEach((i) => hit('ping', { semi: tuned(3 + i) - 12, vol: 0.2, at: i * 0.06 })); hit('bell', { semi: tuned(5), vol: 0.14, at: 0.2 }); },
   zap: (k = 0) => hit('zap', { vol: 0.24, semi: (k % 8) * 0.8, pan: Math.random() - 0.5 }),
