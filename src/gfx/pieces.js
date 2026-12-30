@@ -1,6 +1,6 @@
 // Peças e blocos do tabuleiro, com o mesmo motor de volume e luz dos efeitos:
 // a peça é o objeto real em miniatura, e o efeito é esse objeto em tamanho grande.
-import { FXLIB, SIGS } from './fx3d.js';
+import { FXLIB, MODELS } from './fx3d.js';
 
 const LIB3 = FXLIB.replace(/uniform float U,T;/, 'uniform float T;').replace(/uniform sampler2D S; /, '').replace(/vec3 behind\(vec2 d\)\{.*?\}\n/, 'vec3 behind(vec2 d){ return mix(vec3(.05,.09,.1),vec3(.32,.42,.46),clamp(.4+d.y*1.6-d.x*.4,0.,1.)); }\n').replace(/float ign\(\)\{.*?\}\n/, 'float ign(){ return .5; }\n');
 const TOP = (HEAD, LIB) => HEAD + LIB + `in vec2 p; out vec4 o; vec2 vp(){ return p; } vec2 pG;
@@ -21,7 +21,7 @@ void main(){ vec2 q=vp(); seed=V*7.+1.3; float s=S==3?1.14:S==4?1.42+.5*dot(q,q)
     for(int i=0;i<3;i++){ float a=T*2.6+float(i)*2.0944+V; vec2 c=vec2(cos(a)*.69,sin(a)*.26); c=rot(.5*float(i)-.5)*c; float l=length(q-c); float f=exp(-l*l*420.)+exp(-l*13.)*.5; f*=sin(a)<0.||b0<.5?1.:.12; o+=vec4(mix(g,vec3(1.),smoothstep(.12,.0,l))*f,f*.7)*smoothstep(1.,.86,max(abs(q.x),abs(q.y))); } } o=min(o,1.); }`;
 
 const swap = (s, l) => l.reduce((a, [x, y]) => { if (!a.includes(x)) throw new Error('trecho ausente: ' + x); return a.replace(x, y); }, s);
-const fromSig = (id, t, zoom, dy, post = '', edit = []) => swap(SIGS[id].src, edit).replace('void main()', 'void sg()') + `\nvoid fx(){ o=vec4(0); p=p*${zoom.toFixed(3)}+vec2(0.,${dy.toFixed(3)}); sg(); ${post} }`;
+const fromSig = (id, t, zoom, dy, post = '', edit = []) => swap(MODELS[id].src, edit).replace('void main()', 'void sg()') + `\nvoid fx(){ o=vec4(0); p=p*${zoom.toFixed(3)}+vec2(0.,${dy.toFixed(3)}); sg(); ${post} }`;
 const CONST = (t) => `const float t=${t.toFixed(2)}; const vec2 E=vec2(0.); const vec3 C=vec3(1.);\n`;
 const piece = (el, body, sx = 2.6, sy = 0.62, t = 0.45) => (H, L) => TOP(H, L) + CONST(t) + body + FRAME(el, sx, sy);
 const block = (body) => (H, L) => TOP(H, L) + CONST(0) + body.replace('void main(){', 'void main(){ p=vp(); ');
