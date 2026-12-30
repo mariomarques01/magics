@@ -122,7 +122,7 @@ const element = (el, vol, at = 0) => {
   hit(n, TONAL.has(n) ? { vol, at, semi: key } : { vol, at, vary: 0.8 });
 };
 // a varredura de aço, madeira e ametista não tem água, terra nem vento: só o próprio material, mais encorpado
-const sweep = (el, o) => { if (forms[0] === 3 && el > 0 && el < 4) { hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.8, semi: (o.semi ?? 0) - 4 }); hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.55, semi: 2, at: (o.at ?? 0) + 0.12 }); } else hit('beam' + el, o); };
+const sweep = (el, o) => { if (el > 0 && el < 4 && forms[el] === 3) { hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.8, semi: (o.semi ?? 0) - 4 }); hit(EL[el] + 3, { ...o, vol: (o.vol ?? 1) * 0.55, semi: 2, at: (o.at ?? 0) + 0.12 }); } else hit('beam' + el, o); };
 const S = {
   swap: () => hit('swap', { vol: 0.2, vary: 0.5 }),
   bad: () => hit('bad', { vol: 0.3 }),

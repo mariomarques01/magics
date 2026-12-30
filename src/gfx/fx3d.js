@@ -247,9 +247,24 @@ const MARK = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float 
 // lança de luz: núcleo branco que se abre e fecha no meio da varredura (E.x: comprimento/altura)
 const LANCE = `void main(){ float ax=abs(p.x),hd=min(t*5.,1.)*1.1,en=smoothstep(hd,hd-.12,ax)*smoothstep(1.,.86,ax),op=pow(sin(3.1416*pow(t,.45)),1.4); float x=p.x*E.x; vec3 n=vn(vec3(ax*E.x*.16-T*2.2,p.y*.12,seed)),m=vn(vec3(ax*E.x*.5-T*4.,seed,.3)); float y=p.y+(n.r-.5)*.16*smoothstep(0.,.8,abs(x)),w=.02+.13*op*(.75+.5*m.r); float co=exp(-pow(y/w,2.)*1.6),gl=exp(-abs(y)*5.5)*.5,e1=exp(-pow((abs(y)-.36*op-(m.b-.5)*.2)*22.,2.))*n.b*.9; float src=exp(-length(vec2(x*.9,p.y))*4.)*1.1; o=vec4((C*(gl+e1*1.3+co*.7+src)+vec3(1.)*(co*1.15+src*src))*en*op,min(co*.8+gl*.3,1.)*en*op)*smoothstep(1.,.75,abs(p.y)); }`;
 
+// aço: golpe de lâmina ao longo de x; o fio abre em branco, a borda derrete em brasa e esfria, e o brilho polido corre atrás da ponta
+const CORTE = `void main(){ o=vec4(0); if(abs(p.x)>1.||abs(p.y)>.6) return; float go=1.-pow(1.-min(t*2.7,1.),3.),hd=-1.1+2.3*go,be=smoothstep(hd,hd-.08,p.x),y=p.y+.17*p.x*p.x-.07,ta=1.-p.x*p.x; vec3 n=vn(vec3(p.x*.5,p.y*3.,seed)),m=vn(vec3(p.x*1.7,p.y*.6,seed+t*.4));
+  float w=(.052*pow(max(ta,0.),.7)+.004)*(1.-.75*smoothstep(.2,1.,t)),d=abs(y+(m.r-.5)*.03*t),cold=clamp(t*1.25+(m.g-.5)*.35,0.,1.),fade=1.-smoothstep(.55,1.,t);
+  float co=smoothstep(w,w*.25,d)*be,gl=exp(-d*15.)*be*ta*(1.-cold); o=vec4(mix(vec3(1.25,1.2,1.1),fireC(1.05-cold*.85),smoothstep(.02,.3,t))*co*1.25,co)*fade; o+=vec4(vec3(1.,.42,.08)*gl*.75,gl*.35)*fade;
+  float tr=exp(-max(hd-p.x,0.)*1.7)*be*(1.-smoothstep(.2,.62,t)),sh=smoothstep(.44*ta,0.,y)*step(0.,y); vec3 st=mix(vec3(.22,.34,.52),vec3(.92,1.,1.12),smoothstep(.25,.8,n.r+.35*sin(y*34.+p.x*5.)*.6)); o+=vec4(st*sh*tr*.8,sh*tr*.6);
+  vec2 q=p-vec2(min(hd,.98),.07-.17*min(hd,.98)*min(hd,.98)); float sp=(exp(-abs(q.y)*60.-abs(q.x)*7.)+exp(-abs(q.x)*60.-abs(q.y)*7.)+exp(-dot(q,q)*90.))*(1.-smoothstep(.25,.5,t)); o+=vec4(vec3(1.1,1.08,1.)*sp,sp*.7); o*=smoothstep(1.,.9,abs(p.x))*smoothstep(.6,.45,abs(p.y)); }`;
+// madeira: os anéis do tronco se abrem no chão e seis galhos brotam do meio, com casca, musgo e folhas que desenrolam
+const BROTO = `void main(){ o=vec4(0); float r=length(p); if(r>1.) return; float g=1.-pow(1.-min(t*1.9,1.),2.6),wi=smoothstep(.66,1.,t); vec3 n=vn(vec3(p*.5,seed)),m=vn(vec3(p*1.4,seed+.5));
+  float R=.6*g,rr=r+(n.r-.5)*.12,rg=pow(.5+.5*sin(rr*62.+n.b*4.),2.),dk=smoothstep(R,R-.05,rr)*(1.-smoothstep(.2,.65,t)); o=vec4(mix(vec3(.96,.7,.38),vec3(.5,.27,.1),rg)*dk*.8,dk*.72); float e1=exp(-abs(rr-R)*26.)*(1.-smoothstep(.25,.7,t)); o+=vec4(vec3(.75,1.,.35)*e1*.8,e1*.35);
+  for(int i=0;i<6;i++){ float k=float(i); vec2 h=hash2(vec2(k,seed)); float a=k*1.0472+seed+(h.x-.5)*.6,Li=(.66+.26*h.y)*g; vec2 v=rot(a)*p; if(v.x<-.05||v.x>1.||abs(v.y)>.42) { continue; }
+    float s1=h.y<.5?-1.:1.,y0=s1*(.16*v.x*v.x+.035*sin(v.x*13.+k)),rem=Li-v.x,W=(.058*smoothstep(0.,.55,rem)+.006)*(1.-wi),u=(v.y-y0)/max(W,.001),al=smoothstep(1.,.75,abs(u))*step(0.,rem)*smoothstep(-.05,.02,v.x);
+    if(al>0.&&W>.003){ vec3 b=vn(vec3(v.x*1.2,u*.35,k*.3+seed)); float df=clamp(.55+.5*dot(rot(-a)*vec2(0.,u),vec2(-.6,.75))+(b.r-.5)*.9,0.,1.3); vec3 c=mix(vec3(.2,.095,.04),vec3(.78,.5,.26),df); c=mix(c,vec3(.36,.66,.12)*(.4+df),smoothstep(.52,.7,b.b)*.8); c+=vec3(.7,1.,.3)*smoothstep(.12,.0,rem)*.8; o=over(vec4(c*al,al),o); }
+    for(int j=0;j<3;j++){ float f=float(j),xl=.24+.22*f,op=clamp((Li-xl)*5.,0.,1.)*(1.-wi),sd1=mod(f,2.)<.5?1.:-1.; if(op<.05) continue; float yl=s1*(.16*xl*xl+.035*sin(xl*13.+k)),Ls=(.13+.05*h.x)*op; vec2 z=rot(sd1*(.85+.3*h.y)+.14*sin(T*4.+k+f))*(v-vec2(xl,yl)); z=vec2(z.x/Ls-.95,z.y/Ls); if(abs(z.x)>1.05||abs(z.y)>.6) continue; vec4 lf=leafT(z,h.x+f*.2); lf.rgb*=1.3+.5*(z.y>0.?1.:-1.); lf.rgb+=vec3(.06,.16,.02); o=over(vec4(lf.rgb*lf.a,lf.a),o); } }
+  o*=(1.-smoothstep(.88,1.,t))*smoothstep(1.,.92,r); }`;
+
 // nenhum destes usa a cena de trás (dispensa a cópia do quadro)
-export const LIGHT_ONLY = new Set([6, 7, 8, 9, 22, 23]);
-export const BURSTS = { 22: { src: GLINT }, 23: { src: SUPREMO }, 7: { src: SHOCK }, 8: { src: MARK }, 9: { src: LANCE }, 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
+export const LIGHT_ONLY = new Set([6, 7, 8, 9, 22, 23, 43, 44]);
+export const BURSTS = { 43: { src: CORTE }, 44: { src: BROTO }, 22: { src: GLINT }, 23: { src: SUPREMO }, 7: { src: SHOCK }, 8: { src: MARK }, 9: { src: LANCE }, 3: { soft: 1, src: GUST }, 4: { soft: 1, src: PRISMA }, 5: { soft: 1, src: CLOUD }, ...SIGS };
 export const build = (HEAD, LIB, src) => HEAD + LIB + FXLIB + BODY_HEAD + src;
 
 // ---- folha de partículas 8 x 4, assada uma vez com volume e luz

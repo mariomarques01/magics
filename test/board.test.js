@@ -125,3 +125,14 @@ test('fases de materiais não têm obstáculos que falam dos elementos e nunca s
   const { MATERIALS, FORMS, formsOf, namesOf } = await import('../src/core/forms.js'), { LEVELS } = await import('../src/core/levels.js');
   for (const n of MATERIALS) { const b = new Board(LEVELS[n - 1], mulberry(n)); assert.doesNotMatch(JSON.stringify(b.goals) + b.cells.map((c) => c.blocker), /stone|lava|seal/, `fase ${n}`); assert.doesNotMatch(LEVELS[n - 1].tip ?? '', /Fogo|Água|Terra|\bAr\b/); assert.ok(!MATERIALS.has(n + 1)); assert.deepEqual(namesOf(formsOf(n - 1)), FORMS.map((f) => f[3])); }
 });
+
+test('Aço e Madeira aparecem com frequência, mas não onde a dica fala de Água ou de Terra', async () => {
+  const { formsOf, namesOf } = await import('../src/core/forms.js'), { LEVELS } = await import('../src/core/levels.js'), { DAILY } = await import('../src/core/dailies.js');
+  const cases = [...LEVELS.map((lv, n) => [formsOf(n), lv, n + 1]), ...DAILY.map((lv, i) => [formsOf(20800 + i, lv), lv, 'dia ' + i])]; let steel = 0, wood = 0, any = 0;
+  for (const [f, lv, n] of cases) {
+    const b = new Board(lv, mulberry(1)), has = (k, el) => b.cells.some((c) => c.blocker === k && (el == null || c.el === el)), S = f[1] === 3, W = f[2] === 3;
+    if (S) assert.ok(!has('lava') && !has('seal', 1) && !/Água/.test(lv.tip ?? ''), `aço, fase ${n}`); if (W) assert.ok(!has('stone') && !has('seal', 2) && !/Terra/.test(lv.tip ?? ''), `madeira, fase ${n}`);
+    if (n > 50) { steel += S; wood += W; any += S || W; } if (n < 21) assert.ok(!S && !W);
+  }
+  assert.ok(steel >= 45 && wood >= 35 && any >= 60, `${steel} ${wood} ${any}`); assert.deepEqual(namesOf([0, 3, 1, 2]), ['Fogo', 'Aço', 'Terra', 'Ar']);
+});

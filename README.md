@@ -16,7 +16,7 @@ Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. S
 
 Cada obstáculo tem uma fraqueza: fogo derrete gelo, terra quebra pedra, água apaga lava e ar sopra névoa.
 
-Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. Em algumas fases as quatro peças viram materiais (Brasa, Aço, Madeira e Ametista). As regras não mudam.
+Cada elemento tem três formas (por exemplo, Chama, Sol e Rubi de Fogo) que se alternam a cada fase, com efeitos e sons próprios. Em algumas fases as quatro peças viram materiais (Brasa, Aço, Madeira e Ametista); da fase 21 em diante, Aço e Madeira também entram misturados aos elementos, inclusive no desafio do dia (`src/core/forms.js`). As regras não mudam.
 
 Vitórias seguidas dão peças especiais no começo da fase (varredura, depois bomba, depois prisma). Quando as jogadas acabam, dá para trocar uma ferramenta por mais 5, uma vez por partida.
 

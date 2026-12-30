@@ -22,6 +22,14 @@ test('vitória: cada elemento, em qualquer forma, irrompe com a própria matéri
   }
 });
 
+test('combinação de 3: toda forma e todo material solta a própria figura, sem sobras', () => {
+  for (const mat of [false, true]) for (const f of [0, 1, 2]) for (let el = 0; el < 4; el++) for (const [h, v] of [[true, false], [false, true], [true, true]]) {
+    const r = palco(), usados = []; r.addFx = (o) => usados.push(o.el); const fx = new Effects(r); fx.forms = [f, f, f, f]; fx.mat = [mat, mat, mat, mat]; fx.match(el, 200, 300, 40, h, v, 1);
+    for (let i = 0; i < 8; i++) fx.update(0.033); assert.ok(fx.p.length > 8); assert.equal(usados.includes(42 + el), mat && (el === 1 || el === 2)); assert.ok(fx.p.every((p) => [p.x, p.y, p.vx, p.vy, p.s0].every(Number.isFinite)));
+    for (let i = 0; i < 90; i++) fx.update(0.033); assert.equal(fx.p.length + fx.queue.length, 0);
+  }
+});
+
 test('trocar de partida apaga a festa da vitória, inclusive o que ainda ia sair', () => {
   const fx = new Effects(palco()); let tarde = 0;
   fx.triumph(0, 200, 700, 40); fx.drift(0, 400, 800); fx.later(() => { tarde++; fx.triumph(1, 200, 700, 40); }, 600);
