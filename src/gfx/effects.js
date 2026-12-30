@@ -29,6 +29,11 @@ export class Effects {
   // agenda no relógio dos efeitos (não no real): câmera lenta e aparelho lento não desencontram os tempos de um golpe
   later(fn, ms) { this.queue.push({ t: ms / 1000, fn }); }
   // clarão que ilumina as peças em volta
+  // troca de tela ou de partida: nada da anterior continua no ar, nem o que ainda ia sair
+  clear() {
+    this.p = []; this.comets = []; this.lights = []; this.frags = []; this.queue = []; this.rockets = []; this.shade = this.dusk = this.shakeAmt = this.kx = this.ky = 0;
+    const r = this.r; r.fx = []; r.waves = []; r.night = r.zoom = r.chroma = 0; r.flash = [1, 1, 1, 0]; r.edge = [1, 1, 1, 0];
+  }
   light(x, y, c, r, a = 1, life = 0.45) { if (this.lights.length < 24) this.lights.push({ x, y, c, r, a, t: 0, life }); }
   // luz recebida num ponto do tabuleiro (r, g, b); com `shade` o resto escurece e o golpe se destaca
   lit(x, y) {

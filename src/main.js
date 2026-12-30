@@ -54,9 +54,10 @@ function show(name) {
   screen = name;
   for (const s of ['title', 'map', 'game']) $('#' + s).hidden = s !== name;
   document.body.dataset.screen = name; setScene(name === 'game' ? 'game' : 'menu');
-  if (name !== 'game') { view.detach(); board = null; }
+  if (name !== 'game') { if (board) wipe(); view.detach(); board = null; }
   if (name === 'map') buildMap(); if (name === 'title') { backdrop(4, 0); titleInfo(); pwa.update(); }
 }
+const wipe = () => { fx.clear(); slow = 0; $('#banner').replaceChildren(); $('#pops').replaceChildren(); }; // a festa de uma partida não invade a próxima
 function titleInfo() {
   const n = unlocked(), t = save.stars.reduce((a, b) => a + (b || 0), 0); $('#btn-install').hidden = !pwa.canInstall();
   $('#btn-play').textContent = n ? 'Continuar' : 'Jogar!';
@@ -229,7 +230,7 @@ function start(n, b, date = null) {
   day = date; tip = null; full = 0; lv = day ? dailyOf(day).lv : LEVELS[n]; moveLog = []; if (!day) b.gift(perks()); level = n; board = b; b.total = b.moves; if (!day) { stat()[0]++; persistLocal(); }
   const chapter = day ? dailyOf(day).chapter : chapterOf(n); $('#tools').classList.toggle('only', !!day);
   busy = true; finishing = false; fast = false; tool = null; idle = 0;
-  setForms(formsOf(day ? dailyOf(day).index : n)); fx.warm(); show('game'); setWorld(chapter);
+  setForms(formsOf(day ? dailyOf(day).index : n)); wipe(); fx.warm(); show('game'); setWorld(chapter);
   $('#lvl').textContent = day ? 'Desafio do dia' : 'Fase ' + (n + 1); $('#goals').dataset.n = board.goals.length;
   $('#goals').innerHTML = board.goals.map((g) => `<button class="goal" data-k="${g.k}" aria-label="${NAME[g.k]}: ver onde">${goalImg(g)}<b></b></button>`).join(''); focus = null; stepKey = '';
   $('#powers').hidden = !board.power; document.querySelectorAll('.power').forEach((b, e) => { b.firstElementChild.src = formIcons[forms[e]][e]; b.style.setProperty('--c', PCOL[e]); });
@@ -363,6 +364,7 @@ async function turn(it) {
   else { busy = false; showTip(); }
   return ok;
 }
+const lightStar = (e, i) => setTimeout(() => { if (!e.isConnected || $('#veil').hidden) return; e.setAttribute('class', 'on'); play('star', i); }, 350 + i * 380); // janela já fechada: nem luz nem som
 async function win() {
   board.left = board.moves;
   // os efeitos começam na hora; o anúncio entra 2 s depois, por cima deles
@@ -377,20 +379,20 @@ async function win() {
   save.stars[level] = Math.max(save.stars[level] || 0, got); save.best[level] = Math.max(save.best[level] || 0, board.score);
   let gift = '';
   if (first) { const k = ['hammer', 'wind', 'tide'][level % 3]; save.boosters[k]++; gift = `<p class="gift"><img src="${icons['t_' + k]}" alt="">Você ganhou 1 ${TOOL[k]}!</p>`; }
-  gift += evGift; save.streak = (save.streak || 0) + 1; persist(); fx.confetti(r.W, r.H); for (let i = 0; i < 6; i++) setTimeout(() => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.1 + Math.random() * 0.4)), i * 260);
+  gift += evGift; save.streak = (save.streak || 0) + 1; persist(); fx.confetti(r.W, r.H); for (let i = 0; i < 6; i++) fx.later(() => fx.firework(r.W * (0.15 + Math.random() * 0.7), r.H * (0.1 + Math.random() * 0.4)), i * 260);
   const lastLv = level === LEVELS.length - 1;
   dialog(`<h2>Fase ${level + 1} vencida!</h2><div class="dstars">${star(0).repeat(3)}</div><div class="total">${board.score.toLocaleString('pt-BR')}</div><p>${lastLv ? 'Você dominou os quatro elementos!' : `Recorde: ${save.best[level].toLocaleString('pt-BR')}`}</p>${gift}
     <div class="row"><button class="btn alt" data-do="map">Mapa</button>${lastLv ? '' : '<button class="btn" data-do="next">Próxima</button>'}</div>`, {
     map: () => { close(); show('map'); }, next: () => { show('map'); intro(level + 1); },
   });
   const stars = document.querySelectorAll('.dstars svg');
-  for (let i = 0; i < got; i++) setTimeout(() => { stars[i].setAttribute('class', 'on'); play('star', i); }, 350 + i * 380);
+  for (let i = 0; i < got; i++) lightStar(stars[i], i);
 }
 function winDay() {
   const b = board, { first, record, gifts } = winDaily(save.daily, day, b.score), gift = giveAll(gifts) + bank(), n = save.daily.streak, st = lv.stars.filter((s) => b.score >= s).length; persist(); cloud.sendDaily(day, moveLog);
   dialog(`<h2>Desafio vencido!</h2><div class="dstars">${star(0).repeat(3)}</div><div class="total">${num(b.score)}</div><p>${record ? 'Novo recorde de hoje!' : `Seu recorde hoje: ${num(save.daily.best[day])}`}</p>${first ? `<p>${n > 1 ? `${n} dias seguidos! ` : ''}Amanhã tem um tabuleiro novo.</p>` : ''}${gift}
     <div class="row"><button class="btn alt" data-do="map">Mapa</button><button class="btn" data-do="share">Desafiar amigos</button></div><button class="link" data-do="again">Jogar de novo</button>`, { map: () => { close(); show('map'); }, share: () => share(b.score), again: () => { close(); start(-1, dailyBoard(day), day); } });
-  const stars = document.querySelectorAll('.dstars svg'); for (let i = 0; i < Math.max(1, st); i++) setTimeout(() => { stars[i].setAttribute('class', 'on'); play('star', i); }, 350 + i * 380);
+  const stars = document.querySelectorAll('.dstars svg'); for (let i = 0; i < Math.max(1, st); i++) lightStar(stars[i], i);
 }
 function lose() {
   const again = () => { close(); day ? start(-1, dailyBoard(day), day) : start(level, boardOf(level)); }, me = board;
