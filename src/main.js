@@ -139,8 +139,8 @@ function lighten() { r.light = save.light; fx.density = save.light ? 0.5 : 0.45 
 
 function buildMap() {
   const GAP = 104, n = LEVELS.length, open = unlocked(), cur = Math.min(open, n - 1), box = $('#map-in'), C = WORLDS.length;
-  const W = Math.min(innerWidth, 520), H = 190 + n * GAP + C * 110 + 110;
-  const pos = LEVELS.map((_, i) => [W / 2 + Math.sin(i * 0.95) * W * 0.29, H - 130 - i * GAP - (chapterOf(i) + 1) * 110]);
+  const W = Math.min(innerWidth, 520), safe = parseFloat(getComputedStyle($('.map-foot')).paddingBottom) - 18 || 0, H = 190 + n * GAP + C * 110 + 110 + safe; // safe: margem do aparelho embaixo
+  const pos = LEVELS.map((_, i) => [W / 2 + Math.sin(i * 0.95) * W * 0.29, H - 130 - safe - i * GAP - (chapterOf(i) + 1) * 110]);
   const curve = (from, to) => { let d = `M${pos[from]}`; for (let i = from + 1; i <= to; i++) { const [a, b] = pos[i - 1], [x, y] = pos[i], m = (b + y) / 2; d += `C${a},${m} ${x},${m} ${x},${y}`; } return d; };
   const art = landmarks(), line = (d, c, w, more = '') => `<path d="${d}" stroke="${c}" stroke-width="${w}" ${more}/>`;
   box.style.height = H + 'px';
@@ -503,13 +503,13 @@ function gamepads(now) {
 
 // ---------------------------------------------------------------- laço principal
 // iPhone instalado: a janela nasce sem a altura da barra de status e sobra uma faixa vazia embaixo
-// (em pé). O fundo cobre a tela toda; os botões ficam na altura que a janela informou, sempre visíveis.
+// (em pé). O jogo cobre a tela toda, mas os botões ficam acima da faixa que a janela não informou (--gap).
 // Uma vez ligado, só desliga deitado: esticar a página muda a própria medida da janela.
 function fill() {
   if (navigator.standalone !== true) return;
   const e = document.documentElement, H = window.screen.height, gap = H - innerHeight;
   if (innerWidth > innerHeight) e.classList.remove('full');
-  else if (gap > 0 && gap < 80) { e.style.setProperty('--full', H + 'px'); e.style.setProperty('--ui', innerHeight + 'px'); e.classList.add('full'); }
+  else if (gap > 0 && gap < 80) { e.style.setProperty('--full', H + 'px'); e.style.setProperty('--gap', gap + 'px'); e.classList.add('full'); }
 }
 // o desenho tem de ter exatamente o tamanho exibido, senão o toque cai na casa vizinha
 let laid = '';
@@ -523,8 +523,8 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 // abertura: os quatro elementos em órbita do cristal, cada um soltando a própria matéria
 function drawTitle(S, t) {
   const wide = r.W > r.H, cx = r.W / 2, cy = r.H * 0.5, R = Math.min(r.W * 0.365, r.H * 0.164), sz = Math.min(wide ? r.H * 0.34 : r.W * 0.36, 220);
-  // em pé: percorrem o aro de ouro do portal, sem cobrir o cristal; deitado: dois de cada lado do título
-  const o = [0, 1, 2, 3].map((e) => { const a = t * 0.16 + (e + 0.5) * Math.PI / 2, bob = Math.sin(t * 1.3 + e * 2) * 5; return wide ? { e, x: cx + [-0.39, -0.26, 0.26, 0.39][e] * r.W, y: r.H * [0.42, 0.7, 0.7, 0.42][e] + bob, z: 0.5 } : { e, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R + bob * 0.5, z: 0 }; }).sort((a, b) => a.z - b.z);
+  // em pé: balançam no aro de ouro junto às gemas, longe do título e do botão; deitado: dois de cada lado do título
+  const o = [0, 1, 2, 3].map((e) => { const a = [-2.36, -0.78, 2.36, 0.78][e] + 0.24 * Math.sin(t * 0.45 + e * 1.6), bob = Math.sin(t * 1.3 + e * 2) * 5; return wide ? { e, x: cx + [-0.39, -0.26, 0.26, 0.39][e] * r.W, y: r.H * [0.42, 0.7, 0.7, 0.42][e] + bob, z: 0.5 } : { e, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R + bob * 0.5, z: 0 }; }).sort((a, b) => a.z - b.z);
   const sp = (k, x, y, s, l) => S.add(x, y, s, s, r.big[k], l, l, l, 1), orb = () => sp(0, cx, cy + Math.sin(t * 1.4) * 6, sz * 1.12, 1);
   orb();
   for (const p of o) {

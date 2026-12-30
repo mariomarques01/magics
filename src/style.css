@@ -8,9 +8,10 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ivory);font:600 16px/1.45 Figtree,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-#ui,.screen{position:fixed;inset:0}.full #ui{bottom:auto;height:var(--ui)}.full .screen{position:absolute}
+#ui,.screen{position:fixed;inset:0}.full #ui{bottom:auto;height:var(--full)}.full .screen{position:absolute}
 /* iPhone com a barra de status por cima: a página nasce mais curta que a tela (ver fill, em main.js) */
-html.full{height:var(--full);min-height:var(--full)}.full body{height:var(--full)}.full #gl{bottom:auto;height:var(--full)}
+/* os botões param antes da faixa que a janela não informou: lá o toque não é garantido */
+html.full{--sab:max(env(safe-area-inset-bottom,0px),var(--gap));height:var(--full);min-height:var(--full)}.full body{height:var(--full)}.full :is(#gl,#veil,#pops,#banner){bottom:auto;height:var(--full)}
 [hidden]{display:none!important}
 h1,h2,.btn,.ribbon,#banner,.node,.pop,b,.total{font-family:var(--display);font-weight:900}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
@@ -36,7 +37,7 @@ svg{display:block;width:100%;height:100%}
 #title::before{content:'';position:absolute;inset:0;background:radial-gradient(90% 34% at 50% 21%,#06081870,#06081800),linear-gradient(#06081800 66%,#06081890)}
 h1,.start{z-index:1}
 .corner{position:absolute;z-index:2;top:calc(12px + var(--sat));right:12px}
-.start{text-align:center}#btn-install{min-height:44px;padding:8px 22px;font-size:16px}.howto{margin:0;padding-left:24px;text-align:left}.howto li{margin:8px 0}#title-info{margin:14px 0 0;min-height:48px;font-size:16px;text-shadow:0 1px 6px #000,0 0 2px #000}#title-info span{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--gold)}#title-info svg{width:18px;height:18px;--edge:#5d390b}
+.start{text-align:center}#btn-install{min-height:44px;padding:8px 22px;font-size:16px}.howto{margin:0;padding-left:24px;text-align:left}.howto li{margin:8px 0}#title-info{margin:14px 0 0;min-height:48px;font-size:16px;text-shadow:0 1px 6px #000,0 0 2px #000}#title-info:empty{display:none}#title-info span{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--gold)}#title-info svg{width:18px;height:18px;--edge:#5d390b}
 h1{margin:0;text-align:center;line-height:1}
 h1 span{display:block;font-size:min(19.5vw,15vh,150px);background:linear-gradient(178deg,#fffdf0 18%,#f7dc98 42%,#b97a2b 56%,#ffe9b0 72%,#c98c3c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 #fff8) drop-shadow(0 3px 1px #4c2a08) drop-shadow(0 12px 20px #000b)}
 h1 small{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:.7em;font:700 min(4.7vw,25px)/1.2 var(--display);color:var(--ivory);text-shadow:0 2px 8px #000c}
