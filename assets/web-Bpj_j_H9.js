@@ -1,1 +1,0 @@
-import{t}from"./dist-BISranZd.js";var e=class extends t{async show(t){}async hide(t){}};export{e as SplashScreenWeb};
