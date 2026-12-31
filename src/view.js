@@ -10,6 +10,14 @@ const LIFE = {
   '2:0': [0.015, 0.01, 0, 1.2], '2:1': [0.015, 0.008, 0, 1.2], '2:2': [0.07, 0.012, 0.01, 1.7], '2:3': [0.02, 0, 0, 1.1],
   '3:0': [0.05, 0.025, 0.012, 3], '3:1': [0.02, 0.02, 0.03, 1.8], '3:2': [0.07, 0, 0.022, 1.5], '3:3': [0.025, 0, 0.016, 1.4],
 };
+// corpo de cada elemento: [quanto amassa ao pousar, quantas vezes balança, duração, jeito de sumir]
+const BODY = {
+  '0:0': [1.1, 2, 1, 'flame'], '0:1': [0.7, 2, 0.9, 'flame'], '0:2': [0.4, 3, 0.7, 'crack'], '0:3': [0.45, 2, 0.8, 'flame'],
+  '1:0': [1.5, 4, 1.5, 'splash'], '1:1': [0.35, 4, 0.8, 'crack'], '1:2': [1.3, 3, 1.4, 'spin'], '1:3': [0.2, 5, 0.7, 'crack'],
+  '2:0': [0.6, 1.5, 0.75, 'crack'], '2:1': [0.35, 3, 0.7, 'crack'], '2:2': [0.9, 3, 1.3, 'spin'], '2:3': [0.5, 2, 0.8, 'crack'],
+  '3:0': [1.2, 2, 1.5, 'spin'], '3:1': [1.3, 2, 1.4, 'jolt'], '3:2': [1, 3, 1.5, 'spin'], '3:3': [0.35, 4, 0.8, 'crack'],
+};
+const SOFT = [1, 3, 1, ''];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const x01 = (x, w) => (w > 1 ? x / (w - 1) : 0.5);
 export const ease = {
@@ -59,8 +67,12 @@ export class BoardView {
   tween(dur, fn, delay = 0) { this.tasks.push({ t: this.clock + delay, dur, tick: fn }); }
   // casa acesa: a luz fica no chão e se apaga
   shine(i, c, a) { const C = this.cells[i]; if (C && !C.void && a >= C.glow) { C.glow = a; C.gc = c; } }
-  // assenta depois da queda: amassa, estica e para (p: força, 0 a 1)
-  settle(s, p) { const A = 0.1 + 0.16 * p; this.tween(0.26 + 0.12 * p, (q) => { const b = Math.sin(q * 9.42) * (1 - q) ** 2 * A * 1.5; s.sy = 1 - b; s.sx = 1 + b * 0.8; }); }
+  kind(el) { return el + ':' + (this.fx.mat[el] ? 3 : this.fx.forms[el]); } // os materiais têm corpo próprio
+  // assenta depois da queda (p: força, 0 a 1): água treme como gelatina, pedra e aço quase não cedem, o ar pousa devagar
+  settle(s, p) {
+    const [amp, n, d, out] = BODY[this.kind(s.type)] ?? SOFT, A = (0.15 + 0.24 * p) * amp, id = (s.mv = (s.mv ?? 0) + 1), hard = out === 'crack' && !this.fx.calm ? 0.09 * p * (s.ph > 3.1 ? 1 : -1) : 0;
+    this.tween((0.26 + 0.12 * p) * d, (q) => { if (s.mv !== id) return; const w = Math.sin(q * n * Math.PI) * (1 - q) ** 2, b = Math.min(0.3, w * A); s.sy = 1 - b; s.sx = 1 + b * 0.8; if (hard) s.rot = Math.sin(q * 12.57) * (1 - q) ** 2 * hard; });
+  }
   // derrota: as peças perdem a luz e murcham; com mais jogadas, reacendem
   gloom(on) { this.sad = on ? 1 : 0; }
   // onda de choque: afasta as peças em volta, que voltam como molas (raio em casas)
@@ -86,6 +98,8 @@ export class BoardView {
     this.mood += (this.sad - this.mood) * Math.min(1, dt * 7);
     const h = Math.min(dt, 0.033), held = this.selected >= 0 ? this.board?.cells[this.selected]?.piece?.id : null;
     for (const s of this.sprites.values()) { const up = s.id === held || (this.drag && s.id === this.board.cells[this.drag.i].piece?.id) ? 1 : 0; if (up || s.lift > 0.001) s.lift += (up - s.lift) * Math.min(1, dt * 16); }
+    // sinais de vida: poucos no tabuleiro todo, mais na peça que o dedo segura; param enquanto há golpes no ar
+    if (!this.fx.calm && !this.sad && this.r.fx.length < 3) for (const s of this.sprites.values()) if (s.type < 4 && s.a === 1 && Math.random() < dt * this.fx.density * (s.lift > 0.5 ? 7 : 0.11)) this.fx.breath(s.type, this.px(s.x), this.py(s.y), this.cs);
     for (const s of this.sprites.values()) if (s.vx !== undefined) {
       for (const [p, v] of [['ox', 'vx'], ['oy', 'vy'], ['or', 'vr']]) { s[v] = (s[v] - (s[p] ?? 0) * 420 * h) * Math.exp(-h * 15); s[p] = Math.max(-0.42, Math.min(0.42, (s[p] ?? 0) + s[v] * h)); }
       if (Math.abs(s.ox) + Math.abs(s.oy) + Math.abs(s.vx) + Math.abs(s.vy) < 0.01) { s.vx = undefined; s.ox = s.oy = s.or = 0; }
@@ -136,10 +150,11 @@ export class BoardView {
     const [ax, ay] = this.board.xy(a), [bx, by] = this.board.xy(b);
     // se ok, a lógica já trocou as peças de lugar
     const A = this.sprites.get(this.board.cells[ok ? b : a].piece.id), B = this.sprites.get(this.board.cells[ok ? a : b].piece.id);
-    const go = (k) => { A.x = ax + (bx - ax) * k; A.y = ay + (by - ay) * k; B.x = bx + (ax - bx) * k; B.y = by + (ay - by) * k; A.scale = 1 + 0.16 * Math.sin(k * Math.PI); B.scale = 1 - 0.12 * Math.sin(k * Math.PI); };
+    const go = (k) => { A.x = ax + (bx - ax) * k; A.y = ay + (by - ay) * k; B.x = bx + (ax - bx) * k; B.y = by + (ay - by) * k; A.scale = 1 + 0.16 * Math.sin(k * Math.PI); B.scale = 1 - 0.12 * Math.sin(k * Math.PI);
+      const m = Math.sin(k * Math.PI), e = this.fx.calm ? 0 : m * 0.13; for (const [s, d] of [[A, 1], [B, -1]]) { const [amp, , , out] = BODY[this.kind(s.type)] ?? SOFT, q = e * Math.min(1.3, amp); s.sx = 1 + (bx !== ax ? q : -q * 0.7); s.sy = 1 + (by !== ay ? q : -q * 0.7); if (ok) s.rot = this.fx.calm ? 0 : (out === 'spin' ? 0.5 : out === 'crack' ? 0.22 : 0.08) * m * d * (bx - ax || by - ay); } }; // mole estica no caminho, duro rola, vento gira
     A.z = 1; play('swap');
-    const trail = (s) => { if (s.type < 4) this.fx.emit({ x: this.px(s.x), y: this.py(s.y), c: COLORS[s.type], s0: this.cs * 0.7, s1: 0, life: 0.25, glow: true, a: 0.35 }); };
-    if (ok) this.tween(0.17 - k0 * 0.06, (k) => { go(k0 + (1 - k0) * ease.inOut(k)); trail(A); trail(B); });
+    const trail = (s, d) => { if (s.type < 4 && Math.random() < 0.85) this.fx.trail(s.type, this.px(s.x), this.py(s.y), this.cs, (bx - ax) * d, (by - ay) * d); if (s.type < 4) this.fx.emit({ x: this.px(s.x), y: this.py(s.y), c: COLORS[s.type], s0: this.cs * 0.7, s1: 0, life: 0.25, glow: true, a: 0.35 }); };
+    if (ok) this.tween(0.17 - k0 * 0.06, (k) => { go(k0 + (1 - k0) * ease.inOut(k)); trail(A, 1); trail(B, -1); });
     else {
       this.tween(0.3, (k) => { go(Math.max(Math.sin(k * Math.PI) * 0.62, k < 0.5 ? k0 : 0)); }); // batem, soltam faíscas e voltam dizendo não com a cabeça
       this.at(0.13, () => { play('bad'); this.fx.clash(A.type, B.type, this.px((ax + bx) / 2), this.py((ay + by) / 2), this.cs); this.fx.kick((bx - ax) * 3, (by - ay) * 3); this.tween(0.42, (k) => { A.rot = Math.sin(k * 18.85) * (1 - k) * 0.2; B.rot = -A.rot; }); });
@@ -186,10 +201,12 @@ export class BoardView {
       const to = merging.get(i);
       if (to !== undefined && t === 0 && !piece.special) {
         const [tx, ty] = this.board.xy(to), sx = s.x, sy = s.y; until(0.24);
-        this.tween(0.17, (k) => { const e = k * k; s.x = sx + (tx - sx) * e; s.y = sy + (ty - sy) * e; s.flash = k * 0.7; s.scale = 1 - 0.3 * k; this.shine(i, fx.hues[Math.min(piece.type, 4)], 0.5 * k); if (piece.type < 4) fx.emit({ x: this.px(s.x), y: this.py(s.y), c: fx.hues[piece.type], s0: cs * 0.75, s1: 0, life: 0.22, glow: true, a: 0.4 }); if (k === 1) { this.sprites.delete(s.id); fx.pop(piece.type, X(i), Y(i), cs, 0.35); } });
+        const out = fx.calm ? '' : (BODY[this.kind(piece.type)] ?? SOFT)[3], arc = out === 'spin' ? 0.55 : out === 'splash' ? 0.3 : out === 'flame' ? 0.18 : 0; // vento chega em espiral, água em arco, pedra em linha reta
+        this.tween(0.17, (k) => { const e = k * k, w = Math.sin(e * Math.PI) * arc; s.x = sx + (tx - sx) * e - (ty - sy) * w; s.y = sy + (ty - sy) * e + (tx - sx) * w; if (arc > 0.5) s.rot = e * 4; if (Math.random() < 0.6) fx.trail(piece.type, this.px(s.x), this.py(s.y), cs, Math.sign(tx - sx), Math.sign(ty - sy)); s.flash = k * 0.7; s.scale = 1 - 0.3 * k; this.shine(i, fx.hues[Math.min(piece.type, 4)], 0.5 * k); if (piece.type < 4) fx.emit({ x: this.px(s.x), y: this.py(s.y), c: fx.hues[piece.type], s0: cs * 0.75, s1: 0, life: 0.22, glow: true, a: 0.4 }); if (k === 1) { this.sprites.delete(s.id); fx.pop(piece.type, X(i), Y(i), cs, 0.35); } });
       } else {
         until(t + 0.2);
-        this.tween(0.1, (k) => { s.scale = 1 + 0.22 * k; s.flash = k * 0.85; if (k === 1) { this.sprites.delete(s.id); this.shine(i, fx.hues[Math.min(piece.type, 4)], 0.85); fx.pop(Math.min(piece.type, PRISM), X(i), Y(i), cs, ev.clears.length > 24 ? 0.55 : 1); if ((fx.mat[piece.type] || SOLID.has(piece.type + ':' + fx.forms[piece.type])) || piece.type === PRISM) { const f = ev.fx.reduce((b, q) => (q.t <= t + 0.01 && q.x !== undefined ? q : b), null), [cx, cy] = this.board.xy(i), d = f ? Math.hypot(cx - f.x, cy - f.y) || 1 : 1; fx.shatter(this.r.uv[piece.type === PRISM ? 'prism' : piece.type + '_0'], X(i), Y(i), cs, ev.clears.length > 24 ? 4 : 7, f ? ((cx - f.x) / d) * 6 * cs : 0, f ? ((cy - f.y) / d) * 6 * cs : 0); } if (el <= 3 && el !== piece.type) fx.pop(el, X(i), Y(i), cs, 0.35); } }, t);
+        const way = fx.calm ? '' : (BODY[this.kind(piece.type)] ?? SOFT)[3]; s.mv = (s.mv ?? 0) + 1;
+        this.tween(way ? 0.13 : 0.1, (k) => { s.out = way; s.ok = k; s.scale = 1 + (way ? 0.12 : 0.22) * k; s.flash = k * 0.85; if (k === 1) { this.sprites.delete(s.id); this.shine(i, fx.hues[Math.min(piece.type, 4)], 0.85); fx.pop(Math.min(piece.type, PRISM), X(i), Y(i), cs, ev.clears.length > 24 ? 0.55 : 1); if ((fx.mat[piece.type] || SOLID.has(piece.type + ':' + fx.forms[piece.type])) || piece.type === PRISM) { const f = ev.fx.reduce((b, q) => (q.t <= t + 0.01 && q.x !== undefined ? q : b), null), [cx, cy] = this.board.xy(i), d = f ? Math.hypot(cx - f.x, cy - f.y) || 1 : 1; fx.shatter(this.r.uv[piece.type === PRISM ? 'prism' : piece.type + '_0'], X(i), Y(i), cs, ev.clears.length > 24 ? 4 : 7, f ? ((cx - f.x) / d) * 6 * cs : 0, f ? ((cy - f.y) / d) * 6 * cs : 0); } if (el <= 3 && el !== piece.type) fx.pop(el, X(i), Y(i), cs, 0.35); } }, t);
       }
     });
     if (!ev.fx.length && ev.popups.length) {
@@ -247,7 +264,7 @@ export class BoardView {
     for (const { piece, path } of paths) {
       let s = this.sprites.get(piece.id); const born = !s;
       if (!s) { s = this.sprite(piece, 0); s.x = path[0][0]; s.y = path[0][1]; s.a = 0; }
-      s.type = piece.type;
+      s.type = piece.type; s.mv = (s.mv ?? 0) + 1; // interrompe o balanço da queda anterior
       const last = path[path.length - 1], first = path[0]; let seg = 0;
       const t1 = timeFor(last[2]), force = clamp((last[2] - first[2]) / 6);
       this.tween(t1, (k) => {
@@ -258,7 +275,7 @@ export class BoardView {
         s.x = A[0] + (B[0] - A[0]) * f; s.y = A[1] + (B[1] - A[1]) * f;
         if (born) s.a = clamp((tk - first[2]) * 1.4);
         const v = clamp((k * t1) / 0.5); s.sy = 1.04 + 0.12 * v; s.sx = 1 - 0.09 * v; s.rot = (B[0] - A[0]) * 0.16 * Math.sin(f * Math.PI); // estica com a velocidade e se inclina ao escorregar
-        if (force > 0.4 && v > 0.45 && s.a === 1 && s.type < 4 && Math.random() < 0.5 * this.fx.density) this.fx.drop(s.type, this.px(s.x), this.py(s.y), this.cs);
+        if (force > 0.4 && v > 0.45 && s.a === 1 && s.type < 4 && Math.random() < 0.5 * this.fx.density) { this.fx.drop(s.type, this.px(s.x), this.py(s.y), this.cs); if (Math.random() < 0.4) this.fx.trail(s.type, this.px(s.x), this.py(s.y), this.cs, 0, 1, 0.8); }
         if (k === 1) {
           s.x = last[0]; s.y = last[1]; s.a = 1; s.rot = 0; this.settle(s, force);
           if (force > 0.2) { this.fx.land(s.type, this.px(s.x), this.py(s.y), this.cs, force); const b = this.board.idx(last[0], last[1] + 1), u = b >= 0 && this.board.cells[b].piece && this.sprites.get(this.board.cells[b].piece.id); if (u && !this.fx.calm) { u.vx ??= 0; u.vr ??= 0; u.vy = (u.vy ?? 0) + 1.6 * force; } } // a de baixo sente o peso
@@ -340,12 +357,15 @@ export class BoardView {
       if ((s.special || s.type === PRISM) && Math.random() < 0.14 * this.fx.density) this.fx.aurora(s.type, this.px(x), this.py(y), cs, s.special);
       if (s.type === 0 && this.fx.forms[0] === 1 && Math.random() < 0.008 * this.fx.density) this.fx.emit({ x: this.px(x) + (Math.random() - 0.5) * cs * 0.6, y: this.py(y) - cs * 0.2, vy: -cs * 0.9, vx: (Math.random() - 0.5) * cs * 0.4, swirl: (Math.random() - 0.5) * 3, drag: 0.4, k: 14, c: [1, 0.75, 0.3], c1: [1, 0.2, 0], s0: cs * 0.08, life: 0.9, glow: true }); // brasas do sol
       const gl = (T * 9 - (x + y)) % 46, shine = gl > 0 && gl < 2 ? 0.2 * Math.sin((gl / 2) * Math.PI) : 0, lift = s.lift || 0;
-      let kx = s.sx, ky = s.sy, dy = s.drop || 0; const q = !calm && LIFE[s.type + ':' + this.fx.forms[s.type]];
+      let kx = s.sx, ky = s.sy, dy = s.drop || 0; const q = !calm && LIFE[this.kind(s.type)];
       if (q) { const w = T * q[3] + s.ph; rot += q[0] * Math.sin(w * 0.8); const b = q[1] * Math.sin(w) * (1 + lift); ky *= 1 + b; kx *= 1 - b * 0.7; dy += q[2] * Math.sin(w * 1.1) - shine * 0.35; }
+      let jx = 0; if (s.out) { const k = s.ok; // cada um se desfaz do seu jeito
+        if (s.out === 'flame') { ky *= 1 + 0.5 * k; kx *= 1 - 0.25 * k; } else if (s.out === 'splash') { ky *= 1 - 0.4 * k; kx *= 1 + 0.4 * k; }
+        else if (s.out === 'spin') { rot += 2.4 * k * k; kx *= 1 - 0.2 * k; ky *= 1 - 0.2 * k; } else { jx = Math.sin(k * 25 + s.ph) * (s.out === 'jolt' ? 0.09 : 0.06) * (0.4 + k); rot += Math.sin(k * 19 + s.ph) * 0.1; } }
       if (lift) { dy -= 0.09 * lift; if (!calm) rot += 0.07 * lift * Math.sin(T * 9); }
       if (this.mood > 0.01) { dy += 0.05 * this.mood; rot += this.mood * 0.22 * Math.sin(s.ph * 3); ky *= 1 - 0.08 * this.mood; }
       dy += (1 - ky) * 0.42 * scale; // reflexo que percorre o tabuleiro
-      const sx = this.px(x + (s.ox || 0)), sy = this.py(y + (s.oy || 0) + dy), L = this.fx.lit(sx, sy), al = s.a * (1 - 0.55 * this.mood); S.add(sx, sy, d * kx, d * ky, U(n), al * L[0], al * L[1], al * L[2], s.a, rot + (s.or || 0), -1 - Math.min(1, s.flash + shine));
+      const sx = this.px(x + jx + (s.ox || 0)), sy = this.py(y + (s.oy || 0) + dy), L = this.fx.lit(sx, sy), al = s.a * (1 - 0.55 * this.mood); S.add(sx, sy, d * kx, d * ky, U(n), al * L[0], al * L[1], al * L[2], s.a, rot + (s.or || 0), -1 - Math.min(1, s.flash + shine));
       if (s.flash && !this.tasks.length) s.flash = 0;
     }
     this.cells.forEach((c, i) => {

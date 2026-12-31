@@ -38,3 +38,13 @@ test('trocar de partida apaga a festa da vitória, inclusive o que ainda ia sair
   fx.clear(); for (let i = 0; i < 90; i++) { fx.update(0.033); assert.equal(fx.p.length + fx.lights.length, 0); }
   assert.equal(tarde, 0);
 });
+
+test('rastro, sinal de vida e carga: miúdos, da matéria certa e sem sobras em toda forma e material', () => {
+  for (const mat of [false, true]) for (const f of [0, 1, 2]) for (let el = 0; el < 5; el++) {
+    const fx = new Effects(palco()); fx.forms = [f, f, f, f]; fx.mat = [mat, mat, mat, mat];
+    fx.trail(el, 100, 100, 40, 1, 0); fx.breath(el, 100, 100, 40);
+    assert.equal(fx.p.length > 0, el < 4); assert.ok(fx.p.every((p) => p.k !== PT.paper && Math.max(p.s0, p.s1) <= 40 * 0.55 && [p.x, p.y, p.vx, p.vy].every(Number.isFinite)));
+    if (el < 4) { fx.p = []; fx.gather(el, 100, 100, 40); assert.ok(fx.p.length); if (mat && el === 1) assert.ok(fx.p.every((p) => p.k !== PT.drop)); } // aço não chove
+    for (let i = 0; i < 60; i++) fx.update(0.033); assert.equal(fx.p.length, 0);
+  }
+});
