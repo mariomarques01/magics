@@ -30,7 +30,7 @@ vec2 pine(vec3 q,float s){ q/=s; float t=cyl(q-vec3(0.,.2,0.),.08,.25,.02); floa
 float edge(vec2 f,float g){ vec2 e=.5*g-abs(f); return max(min(e.x,e.y),.0)+.12*g; }
 `;
 
-const SCENE = [
+export const SCENE = [
 // ---------------------------------------------------------------- 0: vale encantado
 `const vec3 RO=vec3(0.,2.3,0.); const float PT=.19; const vec3 SUN=vec3(-.55,.62,-.42),SC=vec3(1.5,1.24,.86),AM=vec3(.5,.62,.86),FOG=vec3(.62,.83,1.); const float FD=.0125;
 float riv(float z){ return .25+1.15*sin(z*.3+.4)*smoothstep(2.,9.,z); }
@@ -93,7 +93,7 @@ vec3 sky(vec3 r){ vec3 c=mix(vec3(1.,.48,.22),vec3(.68,.16,.36),smoothstep(0.,.2
 vec3 mat(float m,vec3 x,vec3 n,out float gl){ gl=.12; if(m<4.5){ gl=-1.; float a=fb(x.xz*.9+fb(x.xz*.7)*1.6),b=no(x.xz*3.+a*4.); vec3 c=mix(vec3(1.,.2,.03),vec3(1.,.62,.08),smoothstep(.25,.6,a)); return mix(c,vec3(1.,.93,.45),smoothstep(.56,.72,a*.8+b*.2)); } if(m<10.5){ float r; float f=flow(x,r); vec3 k=mix(vec3(.3,.17,.3),vec3(.52,.3,.4),no3(x*1.6)); if(r<1.35) f=1.; if(f>.4){ gl=-1.; return mix(vec3(1.,.28,.04),vec3(1.,.85,.3),smoothstep(.4,1.,f)*(.45+.55*no(vec2(r*1.4,atan(x.x-VC.x,VC.z-x.z)*9.)))); } return k; } if(m<11.5) return vec3(.62,.34,.5); if(m<13.) return mix(vec3(.25,.16,.3),mix(vec3(.4,.26,.42),vec3(.62,.42,.55),smoothstep(.6,.95,n.y)),.35+.65*no3(x*2.4)); gl=.9; return mix(vec3(1.,.25,.32),vec3(1.,.72,.25),clamp(x.y*.9,0.,1.)); }`,
 ];
 
-export const BAKE_FS = (HEAD, w) => HEAD + '#define WD ' + w + '\n' + COMMON + SCENE[w] + `
+export const BAKE_FS = (HEAD, w, scene = SCENE[w]) => HEAD + '#define WD ' + w + '\n' + COMMON + scene + `
 vec3 nrm(vec3 x,float t){ vec2 k=vec2(1.,-1.)*(.0012+.0009*t); return normalize(k.xyy*map(x+k.xyy).x+k.yyx*map(x+k.yyx).x+k.yxy*map(x+k.yxy).x+k.xxx*map(x+k.xxx).x); }
 float march(vec3 ro,vec3 rd,float t0,float tm,int N,out float m){ float t=t0; m=0.; for(int i=0;i<N;i++){ vec2 d=map(ro+rd*t); if(d.x<.0007*t+.0004&&d.y>.5){ m=d.y; return t; } t+=max(d.x*.92,.0012*t); if(t>tm) break; } return -1.; }
 float shad(vec3 x,vec3 l,float k){ float s=1.,t=.07; for(int i=0;i<44;i++){ vec2 d=map(x+l*t); if(d.y>.5) s=min(s,.5+.5*d.x*k/t); if(s<0.) break; t+=clamp(d.x,.03,.9); if(t>14.) break; } s=clamp(s,0.,1.); return s*s*(3.-2.*s); }

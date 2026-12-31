@@ -10,15 +10,16 @@ import { BEYOND } from './levels3.js';
 import { INFINITE } from './levels4.js';
 
 // vinte e oito capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas; do 13 em diante há selos, peças já postas e metas que disputam as mesmas jogadas; do 19 em diante o lugar muda a cada cinco fases
-const W = (name, w, mood) => ({ name, w, mood, el: [EARTH, WATER, AIR, FIRE][w] });
+// W(nome, bioma, hora do dia, cenário): cada capítulo tem um cenário só dele (src/assets/w*.webp; o 4 é a abertura)
+const W = (name, w, mood, plate) => ({ name, w, mood, plate, el: [EARTH, WATER, AIR, FIRE][w] });
 export const WORLDS = [
-  W('Bosque de Gaia', 0, 0), W('Abismo Azul', 1, 0), W('Picos do Vento', 2, 0), W('Coração do Vulcão', 3, 0),
-  W('Bosque Dourado', 0, 1), W('Abismo de Coral', 1, 1), W('Picos do Crepúsculo', 2, 1), W('Vulcão Desperto', 3, 1),
-  W('Bosque das Estrelas', 0, 2), W('Abismo Profundo', 1, 2), W('Picos da Aurora', 2, 2), W('Forja do Mundo', 3, 2),
-  W('Ruínas dos Selos', 0, 1), W('Templo Submerso', 1, 2), W('Cidade das Nuvens', 2, 3), W('Cratera Ancestral', 3, 1),
-  W('Jardim das Constelações', 0, 3), W('Trono dos Elementos', 3, 2),
-  W('Raízes do Mundo', 0, 2), W('Fossa Abissal', 1, 3), W('Ninho das Tempestades', 2, 1), W('Rio de Magma', 3, 3), W('Bosque Esquecido', 0, 1),
-  W('Muralha dos Ventos', 2, 2), W('Recife de Cristal', 1, 0), W('Caldeira Eterna', 3, 1), W('Jardim dos Espíritos', 0, 3), W('Portões do Infinito', 2, 3),
+  W('Bosque de Gaia', 0, 0, 0), W('Abismo Azul', 1, 0, 1), W('Picos do Vento', 2, 0, 2), W('Coração do Vulcão', 3, 0, 3),
+  W('Bosque Dourado', 0, 0, 5), W('Abismo de Coral', 1, 1, 12), W('Picos do Crepúsculo', 2, 1, 17), W('Vulcão Desperto', 3, 0, 23),
+  W('Bosque das Estrelas', 0, 2, 6), W('Abismo Profundo', 1, 0, 13), W('Picos da Aurora', 2, 3, 18), W('Forja do Mundo', 3, 0, 24),
+  W('Ruínas dos Selos', 0, 1, 7), W('Templo Submerso', 1, 0, 14), W('Cidade das Nuvens', 2, 0, 19), W('Cratera Ancestral', 3, 0, 25),
+  W('Jardim das Constelações', 0, 3, 8), W('Trono dos Elementos', 3, 0, 26),
+  W('Raízes do Mundo', 0, 0, 9), W('Fossa Abissal', 1, 0, 15), W('Ninho das Tempestades', 2, 0, 20), W('Rio de Magma', 3, 0, 27), W('Bosque Esquecido', 0, 1, 10),
+  W('Muralha dos Ventos', 2, 0, 21), W('Recife de Cristal', 1, 0, 16), W('Caldeira Eterna', 3, 0, 28), W('Jardim dos Espíritos', 0, 0, 11), W('Portões do Infinito', 2, 2, 22),
 ];
 export const PER_WORLD = 8;
 const STARTS = [...Array.from({ length: 12 }, (_, k) => k * PER_WORLD), 100, 108, 116, 124, 132, 141, ...Array.from({ length: 10 }, (_, k) => 150 + k * 5)]; // onde cada capítulo começa

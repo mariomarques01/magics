@@ -57,12 +57,13 @@ npm run build
 - `src/core/merge.js`: união de progressos e código de backup
 - `src/core/forms.js`: formas dos elementos por fase
 - `src/gfx/`: WebGL2 próprio, sem engine. Peças e efeitos são shaders e partículas; `worlds.js` anima os cenários
-- `src/assets/w*.webp`: cenários 3D já renderizados (cor e profundidade). Para refazer, com o vite na porta 5199 e o Playwright instalado: `node scripts/cenarios/gerar.cjs` (cenas em `placa.js`)
+- `src/assets/w*.webp`: cenários 3D já renderizados (cor e profundidade). Cada capítulo tem o seu. Para refazer, com o vite na porta 5199 e o Playwright instalado: `node scripts/cenarios/gerar.cjs 1200 5,6` (cenas de base em `placa.js`, os outros lugares em `lugares.js`)
 - `src/view.js`: animação do tabuleiro (`LIFE`: jeito de cada peça em repouso)
 - `src/gfx/effects.js`: efeitos. Para atrasar algo use `fx.later`, nunca `setTimeout`: ele segue a câmera lenta e os quadros do jogo
 - `src/synth.js`: síntese dos sons
 - `src/audio.js`: mixagem e música
 - `src/main.js`: telas, HUD e entrada
+- `.claude/agents/`: agentes fixos por assunto (cenários, dificuldade, efeitos, fases, sons)
 - `src/platform.js`: diferenças entre navegador, Android, iPhone e Steam
 
 ## Instalar pelo navegador (PWA)

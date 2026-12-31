@@ -1,18 +1,19 @@
-// node scripts/cenarios/gerar.cjs [altura] [mundos] [pasta] [amostras]: pinta as placas dos cenários (4 = abertura).
+// node scripts/cenarios/gerar.cjs [altura] [mundos, com vírgula] [pasta] [amostras]: pinta as placas dos cenários (4 = abertura; 5 em diante = lugares.js).
 // Precisa do Playwright (npx playwright) e do vite rodando na porta 5199.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const [H = 1200, worlds = '0123', out = path.join(__dirname, '../../src/assets'), SS = 2] = process.argv.slice(2);
+const [H = 1200, worlds = '0,1,2,3', out = path.join(__dirname, '../../src/assets'), SS = 2] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const files = []; // grava só no fim: mexer em src/ faz o vite recarregar as páginas
   const one = async (w) => {
     const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 1200)));
     await p.goto('http://localhost:5199/scripts/cenarios/vazio.html');
-    await p.evaluate(() => Promise.all([import('/src/gfx/shaders.js'), import('/scripts/cenarios/placa.js'), import('/scripts/cenarios/altar.js')])).catch(() => {}); await p.waitForTimeout(1200); // o vite pode recarregar após uma edição
+    await p.evaluate(() => Promise.all([import('/src/gfx/shaders.js'), import('/scripts/cenarios/placa.js'), import('/scripts/cenarios/altar.js'), import('/scripts/cenarios/lugares.js')])).catch(() => {}); await p.waitForTimeout(1200); // o vite pode recarregar após uma edição
     const t0 = Date.now();
     const r = await p.evaluate(async ({ w, H, SS }) => {
-      const { Renderer } = await import('/src/gfx/renderer.js'), { BAKE_FS } = await import('/scripts/cenarios/placa.js'), { ALTAR_FS } = await import('/scripts/cenarios/altar.js'), SH = await import('/src/gfx/shaders.js');
-      const r = new Renderer(document.createElement('canvas')), gl = r.gl, W = H * 2, HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n', P = r.compile(SH.QUAD_VS, w === 4 ? ALTAR_FS(HEAD) : BAKE_FS(HEAD, w)); r.link(P); gl.disable(gl.BLEND);
+      const { Renderer } = await import('/src/gfx/renderer.js'), { BAKE_FS } = await import('/scripts/cenarios/placa.js'), { ALTAR_FS } = await import('/scripts/cenarios/altar.js'), SH = await import('/src/gfx/shaders.js'), HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
+      const { LUGARES } = await import('/scripts/cenarios/lugares.js'); let fs; if (w > 4) { const q = LUGARES[w - 5](); fs = BAKE_FS(HEAD, q.w, q.code); for (const [a, b] of q.tail) fs = fs.replace(a, b); } else fs = w === 4 ? ALTAR_FS(HEAD) : BAKE_FS(HEAD, w);
+      const r = new Renderer(document.createElement('canvas')), gl = r.gl, W = H * 2, P = r.compile(SH.QUAD_VS, fs); r.link(P); gl.disable(gl.BLEND); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); r.qvao = gl.createVertexArray(); gl.bindVertexArray(r.qvao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       const T = 200, t = r.target(T, T), acc = new Float32Array(W * H * 4), px = new Uint8Array(T * T * 4), u = r.use(P); gl.disable(gl.BLEND);
       for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) for (let k = 0; k < SS * SS; k++) {
         const ox = ((k % SS) + 0.5) / SS - 0.5, oy = (Math.floor(k / SS) + 0.5) / SS - 0.5;
@@ -26,6 +27,6 @@ const [H = 1200, worlds = '0123', out = path.join(__dirname, '../../src/assets')
     r.forEach((d, i) => files.push([path.join(out, `w${w}${i ? 'd' : ''}.webp`), Buffer.from(d.split(',')[1], 'base64')]));
     console.log('mundo', w, ((Date.now() - t0) / 1000).toFixed(0) + 's', Math.round(r[0].length * 0.75 / 1024) + ' KB'); await p.close();
   };
-  for (let i = 0; i < worlds.length; i += 2) await Promise.all([...worlds.slice(i, i + 2)].map(one));
+  const list = worlds.split(','); for (let i = 0; i < list.length; i += 2) await Promise.all(list.slice(i, i + 2).map(one));
   await b.close(); for (const [f, d] of files) fs.writeFileSync(f, d);
 })().catch((e) => { console.log(e.message.slice(0, 1500)); process.exit(1); });

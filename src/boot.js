@@ -26,9 +26,9 @@ async function open() {
   const world = pause().then(() => import('./save.js')).then(({ unlocked }) => unlocked()).catch(() => 0);
   const [{ Renderer }, audio, , levels] = await Promise.all([import('./gfx/renderer.js'), import('./audio.js'), import('./visual.js'), import('./core/levels.js')]);
   const r = (stage.r = new Renderer(document.querySelector('#gl'))), names = Object.values(ICONS), sounds = audio.prepare(() => tick(0.6));
-  total = Renderer.STEPS + 5 * 3 + names.length + 16 + STILLS.length + 5 + sounds.total * 0.6 + 4; tick(2);
-  const n = Math.min(await world, levels.LEVELS.length - 1), at = levels.WORLDS[levels.chapterOf(n)]?.w ?? 0;
-  const plates = [4, at, ...[0, 1, 2, 3].filter((w) => w !== at)].map((w) => r.plate(w).ready.then(() => tick(3)));
+  total = Renderer.STEPS + 3 * 3 + names.length + 16 + STILLS.length + 5 + sounds.total * 0.6 + 4; tick(2);
+  const n = Math.min(await world, levels.LEVELS.length - 1), ch = levels.chapterOf(n), at = levels.WORLDS[ch].plate, next = levels.WORLDS[ch + 1]?.plate ?? 0;
+  const plates = [4, at, next].map((w) => r.plate(w).ready.then(() => tick(3)));
   const fonts = Promise.all(['900 20px Cinzel', '700 20px Cinzel', '600 16px Figtree', '700 16px Figtree', '900 20px Numerais'].map((f) => document.fonts.load(f, 'Ação 10'))).catch(() => {}).then(() => { root.classList.add('ft'); tick(2); });
   await build(r);
   const each = async (f) => { f(); tick(); await pause(); };

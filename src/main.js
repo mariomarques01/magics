@@ -64,11 +64,13 @@ function titleInfo() {
   $('#title-info').innerHTML = n ? `${n < LEVELS.length ? `Fase ${n + 1} · ${WORLDS[chapterOf(n)].name}` : 'Todas as fases vencidas'}<span><svg><use href="#i-star"/></svg>${t} de ${LEVELS.length * 3}</span>` : '';
 }
 function setWorld(w, instant) { // w: capítulo
-  const { w: sc, mood } = WORLDS[w]; setMusicWorld(sc); document.body.style.setProperty('--w1', WCOL[sc][0]); document.body.style.setProperty('--w2', WCOL[sc][1]);
-  world = w; backdrop(sc, mood, instant);
+  const { w: sc, mood, plate } = WORLDS[w]; setMusicWorld(sc); document.body.style.setProperty('--w1', WCOL[sc][0]); document.body.style.setProperty('--w2', WCOL[sc][1]);
+  world = w; backdrop(plate, mood, instant); if (WORLDS[w + 1]) r.plate(WORLDS[w + 1].plate); // o próximo já vai chegando
 }
+let scene = 0;
 function backdrop(sc, mood, instant) { // troca o cenário aos poucos; 4 é o santuário da abertura
-  const b = r.bg; if (!instant && (b.m > 0 ? b.b : b.a) === sc && (b.m > 0 ? b.nb : b.na) === mood) return;
+  const b = r.bg, P = r.plate(sc), ask = ++scene; if (!instant && (b.m > 0 ? b.b : b.a) === sc && (b.m > 0 ? b.nb : b.na) === mood) return;
+  if (!instant && !P.ok) { P.ready.then(() => ask === scene && backdrop(sc, mood)); return; } // só troca quando a imagem chegou
   if (instant) { b.a = b.b = sc; b.na = b.nb = mood; b.m = 0; } else { if (b.m > 0.5) { b.a = b.b; b.na = b.nb; } b.b = sc; b.nb = mood; b.m = 0.001; }
 }
 
@@ -146,7 +148,7 @@ function buildMap() {
     let h = `<section style="top:${T}px;height:${B - T}px;contain-intrinsic-size:${W}px ${B - T}px"><svg width="${W}" height="${B - T}" viewBox="0 ${T} ${W} ${B - T}" fill="none" stroke-linecap="round">`
       + line(all, '#04050d', 24, 'stroke-opacity=".38" transform="translate(0 7)"') + line(all, '#0c0e1d', 18, 'stroke-opacity=".82"') + line(all, '#8f93b5', 1.5, 'stroke-opacity=".28"')
       + (done && line(done, '#ffb84a', 32, 'stroke-opacity=".1"') + line(done, '#ffb84a', 23, 'stroke-opacity=".2"') + line(done, '#7b5018', 13) + line(done, '#e6b45c', 9.5) + line(done, '#fff1c4', 3, 'stroke-opacity=".9"')) + '</svg>';
-    h += `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[s][1] + 98 - T}px;--c1:${col[0]};--c2:${col[1]}"><h2><img src="${formIcons[w.mood % 3][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${(e - s) * 3}</small></span></h2></div>`;
+    h += `<div class="sign ${shut ? 'shut' : ''}" style="top:${pos[s][1] + 98 - T}px;--c1:${col[0]};--c2:${col[1]}"><h2><img src="${formIcons[(k >> 2) % 3][w.el]}" alt=""><span>${w.name}<small><svg><use href="#i-star"/></svg>${got} de ${(e - s) * 3}</small></span></h2></div>`;
     for (let i = s; i < e; i++) {
       const [x, y] = pos[i], j = (i - s) % PER_WORLD, sz = [0, 128, 0, 104, 88, 138, 0, 112][j];
       // paisagem: objetos do lugar flutuando do lado livre do caminho

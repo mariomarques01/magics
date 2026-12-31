@@ -40,3 +40,8 @@ test('as fases novas podem ser vencidas', () => {
 test('o que fazer muda a cada fase nova: nenhuma combinação de metas se repete', () => {
   const S = NEW.map((l) => l.goals.map((g) => g[0]).sort().join('+')); assert.equal(new Set(S).size, 100);
 });
+
+test('cada capítulo tem um cenário só dele, com imagem e profundidade', async () => {
+  const { existsSync } = await import('node:fs'); assert.equal(new Set(WORLDS.map((w) => w.plate)).size, WORLDS.length); const kind = (p) => (p < 4 ? p : p < 12 ? 0 : p < 17 ? 1 : p < 23 ? 2 : 3);
+  WORLDS.forEach((w, c) => { assert.equal(kind(w.plate), w.w, w.name); for (const f of ['', 'd']) assert.ok(existsSync(new URL(`../src/assets/w${w.plate}${f}.webp`, import.meta.url)), w.name); if (c) assert.notEqual(w.w, WORLDS[c - 1].w); });
+});

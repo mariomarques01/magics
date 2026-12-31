@@ -62,7 +62,9 @@ class Batch {
   }
 }
 
-const PLATES = [0, 1, 2, 3, 4].map((w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
+const PLATES = Array.from({ length: 29 }, (_, w) => [new URL(`../assets/w${w}.webp`, import.meta.url).href, new URL(`../assets/w${w}d.webp`, import.meta.url).href]);
+// bioma de cada cenário (4 = abertura; 5 em diante na ordem de scripts/cenarios/lugares.js) e de onde sai a fumaça, se houver: [x, y, tamanho]
+const BIOME = (w) => (w < 5 ? w : w < 12 ? 0 : w < 17 ? 1 : w < 23 ? 2 : 3), SMOKE = { 3: [0.05, 0.635, 1], 23: [-0.244, 0.58, 0.9], 24: [0.326, 0.6, 0.55], 28: [0, 0.42, 0.5] }, KEEP = 5;
 
 export class Renderer {
   // peso das etapas de init, para a barra de carregamento
@@ -125,11 +127,13 @@ export class Renderer {
 
   // placa do cenário: carrega uma vez; até lá (ou se falhar) fica uma cor lisa
   plate(w) {
-    const P = (this.plates ??= []); if (P[w]) return P[w];
+    const P = (this.plates ??= []); if (P[w]) { P[w].used = this.time; return P[w]; }
     const gl = this.gl, flat = (c) => { const t = this.tex(1, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([...c, 255])); return t; };
-    const e = (P[w] = { c: flat([[96, 120, 130], [8, 70, 95], [150, 125, 150], [50, 22, 18], [14, 13, 38]][w]), d: flat([204, 204, 204]) });
+    const e = (P[w] = { c: flat([[96, 120, 130], [8, 70, 95], [150, 125, 150], [50, 22, 18], [14, 13, 38]][w === 4 ? 4 : BIOME(w)]), d: flat([204, 204, 204]), used: this.time, ok: false });
+    // memória: solta os que não aparecem há mais tempo (a abertura fica)
+    const old = Object.keys(P).map(Number).filter((k) => k !== w && k !== 4 && k !== this.bg.a && k !== this.bg.b && P[k].ok).sort((a, b) => P[a].used - P[b].used); while (old.length > KEEP - 3) { const k = old.shift(); gl.deleteTexture(P[k].c); gl.deleteTexture(P[k].d); delete P[k]; }
     const load = (url, k) => new Promise((ok) => { const im = new Image(); im.onerror = ok; im.onload = () => { const t = this.tex(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.deleteTexture(e[k]); e[k] = t; ok(); }; im.src = url; });
-    e.ready = Promise.all([load(PLATES[w][0], 'c'), load(PLATES[w][1], 'd')]); return e;
+    e.ready = Promise.all([load(PLATES[w][0], 'c'), load(PLATES[w][1], 'd')]).then(() => { e.ok = true; }); return e;
   }
 
   // ruído 3D usado por todos os volumes (64³, ladrilhável)
@@ -318,7 +322,7 @@ export class Renderer {
     if (big !== this.bgBig) { const k = Math.min(this.dpr, (big ? 1900 : 1300) / Math.max(this.W, this.H)) * (big ? 1 : Math.min(1, this.quality + 0.15)); this.free(this.bgT); this.bgT = this.target(this.W * k, this.H * k); this.bgBig = big; this.bgFresh = false; }
     if (this.frame % 2 || !this.bgFresh) {
       this.to(this.bgT); const u = this.use(this.bgP); const b = this.bg;
-      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, b.a); gl.uniform1i(u.B, b.b); gl.uniform1f(u.M, b.m); gl.uniform1f(u.N, b.na + (b.nb - b.na) * Math.min(1, b.m)); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);
+      gl.uniform1f(u.T, this.time); gl.uniform1i(u.A, BIOME(b.a)); gl.uniform1i(u.B, BIOME(b.b)); gl.uniform3f(u.VA, ...(SMOKE[b.a] ?? [0, 0, 0])); gl.uniform3f(u.VB, ...(SMOKE[b.b] ?? [0, 0, 0])); gl.uniform1f(u.M, b.m); gl.uniform1f(u.N, b.na + (b.nb - b.na) * Math.min(1, b.m)); gl.uniform1f(u.asp, this.W / this.H); gl.uniform1f(u.scroll, b.scroll); this.bindFx(u, null);
       const A = this.plate(b.a), B = this.plate(b.b); [['PA', A.c], ['PB', B.c], ['DA', A.d], ['DB', B.d]].forEach(([n, t], i) => { this.bind(t, 3 + i); gl.uniform1i(u[n], 3 + i); }); gl.activeTexture(gl.TEXTURE0); this.full(u); this.bgFresh = true;
     }
     this.to(this.scene); this.bind(this.bgT.tex); this.full(this.use(this.copyP));
