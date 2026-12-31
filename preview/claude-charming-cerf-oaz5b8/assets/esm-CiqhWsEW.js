@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-DIaFpXDX.js","./dist-DyKP_1uS.js"])))=>i.map(i=>d[i]);
+import{registerPlugin as e}from"./dist-DyKP_1uS.js";import{r as t}from"./index-D2Y4aiya.js";var n=e(`SplashScreen`,{web:()=>t(()=>import(`./web-DIaFpXDX.js`).then(e=>()=>new e.SplashScreenWeb),__vite__mapDeps([0,1]),import.meta.url)});export{n as SplashScreen};
