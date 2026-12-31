@@ -12,7 +12,7 @@ export const FORMS = [
 const SETS = [[0, 0, 0, 0], [1, 0, 1, 0], [0, 1, 0, 1], [2, 2, 0, 2], [1, 1, 2, 1], [2, 0, 1, 1], [0, 2, 2, 0], [1, 2, 1, 2]];
 // fases de materiais: as quatro peças trocam juntas e ganham nome próprio. Só onde não há pedra, lava nem
 // selo, que falam dos elementos (test/board.test.js confere)
-export const MATERIALS = new Set([22, 36, 41, 47, 52, 60, 69, 76, 85, 109, 114, 119, 124, 134, 139, 144]);
+export const MATERIALS = new Set([22, 36, 41, 47, 52, 60, 69, 76, 85, 109, 114, 119, 124, 134, 139, 144, 158, 165, 171, 183, 194]);
 export const isMat = (f, e) => f[e] === 3; // o elemento `e` está em forma de material?
 // Fora dessas, Aço e Madeira também entram misturados aos elementos em duas de cada três fases, a partir da 21. O Aço não aparece onde se
 // fala da Água (lava, selo dela, dica), nem a Madeira onde se fala da Terra (pedra, selo dela, dica).

@@ -1,6 +1,6 @@
 # Magics: Reino dos Elementos
 
-Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. São 150 fases em dezoito capítulos, mais um desafio novo por dia.
+Puzzle de combinar três com os quatro elementos: **fogo, água, terra e ar**. São 200 fases em vinte e oito capítulos, mais um desafio novo por dia.
 
 **Jogar:** https://mariomarques01.github.io/magics/
 

@@ -7,13 +7,13 @@ import { autoplay } from '../src/core/bot.js';
 const run = (it) => [...it], NEW = LEVELS.slice(100);
 const mirror = (m) => m.map((r) => [...r].reverse().join(''));
 
-test('150 fases, nenhuma repetida, nem espelhada', () => {
-  assert.equal(LEVELS.length, 150);
+test('200 fases, nenhuma repetida, nem espelhada', () => {
+  assert.equal(LEVELS.length, 200);
   const seen = new Map(), key = (l, m) => [m.join('/'), l.mix, JSON.stringify(l.arm)].join('|');
   LEVELS.forEach((l, n) => {
     const a = key(l, l.map), b = key(l, mirror(l.map)); for (const k of n < 100 ? [a] : [a, b]) assert.ok(!seen.has(k), `fase ${n + 1} repete a ${seen.get(k)}`); seen.set(a, n + 1);
   });
-  assert.equal(new Set(NEW.map((l) => l.name)).size, 50);
+  assert.equal(new Set(NEW.map((l) => l.name)).size, 100);
   for (const [n, l] of NEW.entries()) { assert.ok(l.map.every((r) => r.length === l.map[0].length), `mapa torto: ${n + 101}`); assert.ok(l.map.length <= 8 && l.map[0].length <= 8); }
 });
 
@@ -38,5 +38,5 @@ test('as fases novas podem ser vencidas', () => {
 });
 
 test('o que fazer muda a cada fase nova: nenhuma combinação de metas se repete', () => {
-  const S = NEW.map((l) => l.goals.map((g) => g[0]).sort().join('+')); assert.equal(new Set(S).size, 50);
+  const S = NEW.map((l) => l.goals.map((g) => g[0]).sort().join('+')); assert.equal(new Set(S).size, 100);
 });

@@ -7,8 +7,9 @@ import { FIRE, WATER, EARTH, AIR } from './board.js';
 import { L, TIGHT, tight } from './levelkit.js';
 import { MORE } from './levels2.js';
 import { BEYOND } from './levels3.js';
+import { INFINITE } from './levels4.js';
 
-// dezoito capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas; do 13 em diante há selos, peças já postas e metas que disputam as mesmas jogadas
+// vinte e oito capítulos: os quatro lugares voltam ao entardecer e à noite, com regras novas; do 13 em diante há selos, peças já postas e metas que disputam as mesmas jogadas; do 19 em diante o lugar muda a cada cinco fases
 const W = (name, w, mood) => ({ name, w, mood, el: [EARTH, WATER, AIR, FIRE][w] });
 export const WORLDS = [
   W('Bosque de Gaia', 0, 0), W('Abismo Azul', 1, 0), W('Picos do Vento', 2, 0), W('Coração do Vulcão', 3, 0),
@@ -16,9 +17,11 @@ export const WORLDS = [
   W('Bosque das Estrelas', 0, 2), W('Abismo Profundo', 1, 2), W('Picos da Aurora', 2, 2), W('Forja do Mundo', 3, 2),
   W('Ruínas dos Selos', 0, 1), W('Templo Submerso', 1, 2), W('Cidade das Nuvens', 2, 3), W('Cratera Ancestral', 3, 1),
   W('Jardim das Constelações', 0, 3), W('Trono dos Elementos', 3, 2),
+  W('Raízes do Mundo', 0, 2), W('Fossa Abissal', 1, 3), W('Ninho das Tempestades', 2, 1), W('Rio de Magma', 3, 3), W('Bosque Esquecido', 0, 1),
+  W('Muralha dos Ventos', 2, 2), W('Recife de Cristal', 1, 0), W('Caldeira Eterna', 3, 1), W('Jardim dos Espíritos', 0, 3), W('Portões do Infinito', 2, 3),
 ];
 export const PER_WORLD = 8;
-const STARTS = [...Array.from({ length: 12 }, (_, k) => k * PER_WORLD), 100, 108, 116, 124, 132, 141]; // onde cada capítulo começa
+const STARTS = [...Array.from({ length: 12 }, (_, k) => k * PER_WORLD), 100, 108, 116, 124, 132, 141, ...Array.from({ length: 10 }, (_, k) => 150 + k * 5)]; // onde cada capítulo começa
 export const chapterStart = (c) => STARTS[c];
 export const chapterEnd = (c) => STARTS[c + 1] ?? LEVELS.length;
 export const chapterOf = (n) => { let c = STARTS.length - 1; while (n < STARTS[c]) c--; return c; };
@@ -314,7 +317,7 @@ export const LEVELS = [
     l..ll..l`, 'Fim do primeiro ciclo: use tudo o que aprendeu!'),
 ];
 
-LEVELS.push(...MORE, ...BEYOND);
+LEVELS.push(...MORE, ...BEYOND, ...INFINITE);
 // as mecânicas entram aos poucos: poderes a partir da fase 4, peça radiante a partir da 8
 export const POWER_FROM = 3, RADIANT_FROM = 7;
 // o tutorial (três primeiras) fica como está; as que já eram as mais duras perdem só uma jogada
